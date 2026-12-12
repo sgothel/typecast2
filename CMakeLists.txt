@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD 23 CACHE STRING "" FORCE)
 # set(CMAKE_CXX_STANDARD 20 CACHE STRING "" FORCE)
 set(USE_LIBCURL OFF CACHE BOOL "" FORCE)
 set(BUILDJAVA OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTING ON CACHE BOOL "" FORCE)
 # set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(DONT_USE_RTTI ON CACHE BOOL "" FORCE)
 if (EMSCRIPTEN)
@@ -15,10 +16,9 @@ endif()
 
 # Enforce debug mode and disabled testing (low power machines, ..)
 #
-# set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "" FORCE)
-# set(BUILD_TESTING OFF CACHE STRING "" FORCE)
-# set(CMAKE_C_COMPILER "gcc" CACHE STRING "" FORCE)
-# set(CMAKE_CXX_COMPILER "g++" CACHE STRING "" FORCE)
+#set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "" FORCE)
+#set(CMAKE_C_COMPILER "gcc" CACHE STRING "" FORCE)
+#set(CMAKE_CXX_COMPILER "g++" CACHE STRING "" FORCE)
 
 file(REAL_PATH ${JAULIB_DIR} TEMPDIR0 BASE_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} EXPAND_TILDE)
 if(IS_DIRECTORY ${TEMPDIR0})
@@ -91,7 +91,7 @@ JaulibSetup()
 
 # Fixup clangd w/ absolute path
 set (typecast2_clangd_source_args "-I, ${JAULIB_DIR}/include, -I, ${JAULIB_DIR}/src")
-set (typecast2_clangd_source_args "${typecast2_clangd_source_args}, -I, ${CATCH2_DIR}/, -I, ${JAULIB_DIR}/test")
+set (typecast2_clangd_source_args "${typecast2_clangd_source_args}, -I, ${CATCH2_DIR}/, -I ${JAULIB_DIR}/include/catch2_jau, -I, ${JAULIB_DIR}/test")
 set (typecast2_clangd_source_args "${typecast2_clangd_source_args}, -I, ${CMAKE_CURRENT_SOURCE_DIR}/include, -I, ${CMAKE_CURRENT_SOURCE_DIR}/src, -I, ${CMAKE_CURRENT_SOURCE_DIR}/test")
 configure_file (${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules/clangd.in
                 ${CMAKE_CURRENT_BINARY_DIR}/.clangd)
