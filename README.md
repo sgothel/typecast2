@@ -1,18 +1,28 @@
-# Typecast2
+# Typecast2 - C++ Library for OpenType Fonts
 
 [Original document location](https://jausoft.com/cgit/typecast2.git/about/).
 
 ## Git Repository
 This project's canonical repositories is hosted on [Gothel Software](https://jausoft.com/cgit/typecast2.git/).
 
-## Overview
-`Typecast2` is a C++ derivation of David Schweinsberg's [Typecast](http://dcsch.github.io/typecast/)
-Java library for the handling of OpenType fonts.
+## Introduction
+`Typecast2` is a C++ library for the handling of OpenType fonts.
 
-It uses [jaulib](https://jausoft.com/cgit/jaulib.git/about/) for general purpose functionality, e.g.:
+It is derived from David Schweinsberg's [Typecast](http://dcsch.github.io/typecast/) Java library.
+
+[JogAmp](https://jogamp.org/) utilizes `Typecast` and maintains a [jogl\_patches branch](https://jogamp.org/cgit/typecast.git/log/?h=jogl\_patches),
+which is the base of this derivative.
+
+Primary objective is to add font rendering to [Gamp](https://jausoft.com/cgit/gamp.git/about/),
+exposing fully featured [Graph/GraphUI](https://jausoft.com/blog/tag/graph_type_rendering/)
+for native targets *and* within the browser via [WebAssembly](https://webassembly.org/).
+
+`Typecast2` uses [jaulib](https://jausoft.com/cgit/jaulib.git/about/) for general purpose functionality, e.g.:
 - [IO Utilities](https://jausoft.com/projects/jaulib/build/documentation/cpp/html/group__IOUtils.html)
 - [File Utilities](https://jausoft.com/projects/jaulib/build/documentation/cpp/html/group__FileUtils.html)
 - [jau::cfmt](https://jausoft.com/projects/jaulib/build/documentation/cpp/html/group__StringCFormat.html#jau_cfmt_header)
+
+## Typecast2 Overview
 
 ### File Formats
 

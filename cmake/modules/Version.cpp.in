@@ -1,0 +1,5 @@
+#include <jau/font/typecast2/Version.hpp>
+
+const jau::util::VersionNumberString jau::font::typecast2::VERSION("@typecast2_VERSION_LONG@");
+const char* jau::font::typecast2::VERSION_SHORT = "@typecast2_VERSION_SHORT@";
+const char* jau::font::typecast2::VERSION_API = "@typecast2_VERSION_API@";
