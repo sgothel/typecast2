@@ -56,3 +56,46 @@ See [jaulib C++ Minimum Requirements](https://jausoft.com/cgit/jaulib.git/about/
 - C++20 is the minimum requirement
 - C++23 is the default for current relases, while C++20 is still supported.
 
+## Supported Platforms
+See [jaulib supported platforms](https://jausoft.com/cgit/jaulib.git/about/README.md#sup_platforms).
+
+- C++20 or better, see [jaulib C++ Minimum Requirements](https://jausoft.com/cgit/jaulib.git/about/README.md#cpp_min_req).
+- [SDL2 library](https://www.libsdl.org/) is supported
+- [emscripten](https://emscripten.org/) for [WebAssembly](https://webassembly.org/) (*optional*)
+
+## Building Binaries
+See [jaulib build](https://jausoft.com/cgit/jaulib.git/about/README.md#build).
+
+It is advised to include this library into your main project like `jaulib`, e.g. as a git-submodule.
+
+Then add *typecast2/include/* to your C++ include-path and also add the C++ source files
+under *typecast2/src/* into your build recipe.
+
+### Build Dependencies
+See [jaulib](https://jausoft.com/cgit/jaulib.git/about/README.md#build).
+
+- [jaulib](https://jausoft.com/cgit/jaulib.git/about/) *submodule*
+- [SDL2 library](https://www.libsdl.org/) is supported
+- [emscripten](https://emscripten.org/) for [WebAssembly](https://webassembly.org/) (*optional*)
+
+#### Build preparations
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~{.sh}
+git clone --recurse-submodules git://jausoft.com/srv/scm/jaulib.git
+git clone --recurse-submodules git://jausoft.com/srv/scm/typecast2.git
+cd typecast2
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+#### CMake Build via Presets
+See [jaulib CMake build presets](https://jausoft.com/cgit/jaulib.git/about/README.md#cmake_presets_optional) ...
+
+## Support & Sponsorship
+*Typecast2* is lead by [Gothel Software](https://jausoft.com/).
+
+If you like to utilize *Typecast2* in a commercial setting,
+please contact [Gothel Software](https://jausoft.com/) to setup a potential support contract
+or *just* help to fund the ongoing effort.
+
+## Common issues
+*Bugtracker etc to be setup at a later stage*.
+
