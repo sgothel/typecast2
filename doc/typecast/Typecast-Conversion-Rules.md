@@ -49,7 +49,7 @@ Convert Java classes to C++20 / C++23
 ## Additional Rules
 - Don't throw exceptions, prefer `noexcept` if possible.
   - Mark all unhandled suppressed exceptions with a FIXME comment
-- Classes with constructor which may throw an exception in Java, derive C++ class from `ValidCycle` @ jaulib/include/jau/validity.hpp
+- Classes with constructor which may throw an exception in Java, derive C++ class from `Validity` @ jaulib/include/jau/validity.hpp
   - Issue setValid(), if the constructor or read operation succeeds.
   - Only set `m_valid` to true, if the constructor succeeds.
   - On failures like ByteStream read fails or other cases, call invalidate() and return.

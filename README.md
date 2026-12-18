@@ -6,27 +6,28 @@
 This project's canonical repositories is hosted on [Gothel Software](https://jausoft.com/cgit/typecast2.git/).
 
 ## Introduction
-`Typecast2` is a C++ library for the handling of OpenType fonts.
+*Typecast2* is a C++ library for the handling of OpenType fonts.
 
 It is derived from David Schweinsberg's [Typecast](http://dcsch.github.io/typecast/) Java library.
 
-[JogAmp](https://jogamp.org/) utilizes `Typecast` and maintains a [jogl\_patches branch](https://jogamp.org/cgit/typecast.git/log/?h=jogl\_patches),
+[JogAmp](https://jogamp.org/) utilizes *Typecast* and maintains a [jogl\_patches branch](https://jogamp.org/cgit/typecast.git/log/?h=jogl\_patches),
 which is the base of this derivative.
 
 Primary objective is to add font rendering to [Gamp](https://jausoft.com/cgit/gamp.git/about/),
 exposing fully featured [Graph/GraphUI](https://jausoft.com/blog/tag/graph_type_rendering/)
 for native targets *and* within the browser via [WebAssembly](https://webassembly.org/).
 
-`Typecast2` uses [jaulib](https://jausoft.com/cgit/jaulib.git/about/) for general purpose functionality, e.g.:
+*Typecast2* uses [jaulib](https://jausoft.com/cgit/jaulib.git/about/) for general purpose functionality, e.g.:
 - [IO Utilities](https://jausoft.com/projects/jaulib/build/documentation/cpp/html/group__IOUtils.html)
 - [File Utilities](https://jausoft.com/projects/jaulib/build/documentation/cpp/html/group__FileUtils.html)
 - [jau::cfmt](https://jausoft.com/projects/jaulib/build/documentation/cpp/html/group__StringCFormat.html#jau_cfmt_header)
+- [jau::utf](https://jausoft.com/projects/jaulib/build/documentation/cpp/html/group__UTFUtils.html)
 
 ## Typecast2 Overview
 
 ### File Formats
 
-OpenType fonts come in a small range of file format flavours. Typecast supports
+OpenType fonts come in a small range of file format flavours. *Typecast* supports
 the following:
 
 * ttf - The basic TrueType font file
@@ -74,8 +75,7 @@ under *typecast2/src/* into your build recipe.
 ### Build Dependencies
 See [jaulib](https://jausoft.com/cgit/jaulib.git/about/README.md#build).
 
-- [jaulib](https://jausoft.com/cgit/jaulib.git/about/) *submodule*
-- [SDL2 library](https://www.libsdl.org/) is supported
+- [jaulib](https://jausoft.com/cgit/jaulib.git/about/) *parallel to parent*
 - [emscripten](https://emscripten.org/) for [WebAssembly](https://webassembly.org/) (*optional*)
 
 #### Build preparations
