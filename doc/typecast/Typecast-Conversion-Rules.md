@@ -24,7 +24,7 @@ Convert Java classes to C++20 / C++23
   - Promote unsigned types to wider signed types for geometric/spatial member values to simplify geometric arithmetic, See hhea.hpp.
     - Don't do this for size, count, max or maximum values. See maxp.hpp.
 - Use range-based loops with reference, if an indexed-loop is not better.
-- To resize or reserve a std::vector, use `misc::resize` or `misc::reserve` to handle exceptions, see gasp.hpp.
+- To resize or reserve a std::vector, use `jau::resize_noexcept` or `jau::reserve_noexcept` to handle exceptions @ jaulib/include/jau/cpp_lang_util.hpp, see gasp.hpp.
 - For toString():
   - Use `void jau_append_string(std::string&, const char* fmt, auto&&... args) noexcept` method. No declaration, follow pattern in hdmx.hpp.
     - It follows printf formatting but doesn't need for for length modifier.
@@ -49,8 +49,8 @@ Convert Java classes to C++20 / C++23
 ## Additional Rules
 - Don't throw exceptions, prefer `noexcept` if possible.
   - Mark all unhandled suppressed exceptions with a FIXME comment
-- Classes with constructor which may throw an exception in Java, derive C++ class from `ValidCycle` @ `valid_cycle.hpp`
-  - Add a `m_valid` field, initialized with false and implement `ValidCycle` interfaces
+- Classes with constructor which may throw an exception in Java, derive C++ class from `ValidCycle` @ jaulib/include/jau/validity.hpp
+  - Issue setValid(), if the constructor or read operation succeeds.
   - Only set `m_valid` to true, if the constructor succeeds.
   - On failures like ByteStream read fails or other cases, call invalidate() and return.
   - Examples: See already mentioned gasp.hpp, hdmx.hpp.
