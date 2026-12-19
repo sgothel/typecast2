@@ -7,7 +7,7 @@ Convert Java classes to C++20 / C++23
 - Use plain cstdint types
 - Don't use `[[nodiscard]]`
 - Don't use `explicit` qualifier for constructor
-- Declare default copy-constructor and copy-assignment, `noexcept` only if all fields are primitive types.
+- Declare `noexcept` default copy-constructor and copy-assignment as deleted.
 - Declare `noexcept` default move-constructor and move-assignment.
 - Qualify methods with `noexcept` and `constexpr` if possible
 - Don't perform unnecessary type promotion when passing as argument, i.e. `uint16_t` to `uint32_t` via `static_cast`.
