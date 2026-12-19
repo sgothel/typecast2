@@ -219,24 +219,6 @@ namespace jau::font::typecast2 {
         constexpr const jau::math::geom::AABBox3f &boundsFU() const noexcept { return m_bbox; }
 
         /**
-         * Returns the AABBox3f in font-units, copying into given dest.
-         * @param dest AABBox3f instance set to this metrics boundary in font-units
-         * @return the given and set AABBox3f 'dest' in font-units
-         */
-        constexpr jau::math::geom::AABBox3f &boundsFU(jau::math::geom::AABBox3f &dest) const noexcept {
-            dest = m_bbox;
-            return dest;
-        }
-
-        /**
-         * Returns the AABBox3f in font em-size [0..1], copying into given dest.
-         * @param dest AABBox3f instance set to this metrics boundary in font em-size [0..1]
-         * @return the given and set AABBox3f 'dest' in font em-size [0..1]
-         */
-        jau::math::geom::AABBox3f &bounds(jau::math::geom::AABBox3f &dest) const noexcept {
-            return dest.copy(m_bbox).scale2(nullptr != m_metrics ? m_metrics->unitsPerEMInv() : 0.f);
-        }
-        /**
          * Returns the AABBox in font em-size [0..1], creating a new copy.
          */
         jau::math::geom::AABBox3f bounds() const noexcept {

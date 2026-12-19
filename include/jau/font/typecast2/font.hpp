@@ -646,8 +646,7 @@ namespace jau::font::typecast2 {
             if (utf8_text.empty()) {
                 return res;
             }
-            jau::math::geom::plane::AffineTransform tmp_aff;
-            jau::math::geom::AABBox3f tmp_box;
+            jau::math::geom::plane::AffineTransform aff_mat;
 
             const int32_t lineHeight = lineHeightFU();
 
@@ -667,7 +666,7 @@ namespace jau::font::typecast2 {
                     leftGlyph = nullptr;
                 } else {
                     // reset transform
-                    tmp_aff.setToIdentity();
+                    aff_mat.setToIdentity();
                     const GlyphSRef g = glyphByCodepoint(codepoint);
                     if (nullptr == g) {
                         continue;
@@ -679,16 +678,16 @@ namespace jau::font::typecast2 {
                     } else if (g->isWhitespace()) {
                         // break kerning, but include its bounding box space
                         leftGlyph = nullptr;
-                        tmp_aff.translate(float(advanceTotal), float(y));
-                        res.resize(tmp_aff.transform(g->boundsFU(), tmp_box));
+                        aff_mat.translate(float(advanceTotal), float(y));
+                        res.resize(aff_mat.transform(g->boundsFU()));
                         advanceTotal += g->advanceWidthFU();
                     } else {
                         // regular contour
                         if (nullptr != leftGlyph) {
                             advanceTotal += leftGlyph->kerningFU(g->id());
                         }
-                        tmp_aff.translate(float(advanceTotal), float(y));
-                        res.resize(tmp_aff.transform(g->boundsFU(), tmp_box));
+                        aff_mat.translate(float(advanceTotal), float(y));
+                        res.resize(aff_mat.transform(g->boundsFU()));
                         advanceTotal += g->advanceWidthFU();
                         leftGlyph = g.get();
                     }
@@ -748,7 +747,7 @@ namespace jau::font::typecast2 {
                                                 const GlyphTransformVisitorCB &visitor) noexcept
         {
             jau::math::geom::AABBox3f res;
-            jau::math::geom::plane::AffineTransform tmp_aff;
+            jau::math::geom::plane::AffineTransform aff_mat;
 
             if (utf8_text.empty()) {
                 return res;
@@ -758,8 +757,6 @@ namespace jau::font::typecast2 {
             float y = 0.f;
             float advanceTotal = 0.f;
             const Glyph *leftGlyph = nullptr;
-            jau::math::geom::AABBox3f tmp_box1;
-            jau::math::geom::AABBox3f tmp_box2;
 
             uint32_t codepoint = 0;
             const uint8_t *data_next = reinterpret_cast<const uint8_t*>(utf8_text.data());
@@ -773,7 +770,7 @@ namespace jau::font::typecast2 {
                     leftGlyph = nullptr;
                 } else {
                     // reset transform
-                    tmp_aff = transform;
+                    aff_mat = transform;
                     const GlyphSRef g = glyphByCodepoint(codepoint);
                     if (nullptr == g) {
                         continue;
@@ -785,9 +782,9 @@ namespace jau::font::typecast2 {
                     } else if (g->isWhitespace()) {
                         // break kerning, but include its bounding box space and visit the visitor
                         leftGlyph = nullptr;
-                        tmp_aff.translate(advanceTotal, y);
-                        res.resize(tmp_aff.transform(g->bounds(tmp_box2), tmp_box1));
-                        if (!visitor(g, tmp_aff)) {
+                        aff_mat.translate(advanceTotal, y);
+                        res.resize(aff_mat.transform(g->bounds()));
+                        if (!visitor(g, aff_mat)) {
                             return res;
                         }
                         advanceTotal += g->advanceWidth();
@@ -796,9 +793,9 @@ namespace jau::font::typecast2 {
                         if (nullptr != leftGlyph) {
                             advanceTotal += leftGlyph->kerning(g->id());
                         }
-                        tmp_aff.translate(advanceTotal, y);
-                        res.resize(tmp_aff.transform(g->bounds(tmp_box2), tmp_box1));
-                        if (!visitor(g, tmp_aff)) {
+                        aff_mat.translate(advanceTotal, y);
+                        res.resize(aff_mat.transform(g->bounds()));
+                        if (!visitor(g, aff_mat)) {
                             return res;
                         }
                         advanceTotal += g->advanceWidth();
