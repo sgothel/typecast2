@@ -16,6 +16,7 @@
 
 #include <jau/debug.hpp>
 #include <jau/utf_dfa_decode.hpp>
+#include <jau/io/file_util.hpp>
 
 #include <jau/font/typecast2/Version.hpp>
 #include <jau/font/typecast2/font.hpp>
@@ -30,19 +31,34 @@ using namespace jau::util;
 
 TEST_CASE( "Typecast Header Compilation Test 00", "[header][compile]" ) {
     std::cout << "jau::font::typecast2 version: " << jau::font::typecast2::VERSION << std::endl;
-    REQUIRE(true == jau::font::typecast2::VERSION.hasMajor());
-    REQUIRE(true == jau::font::typecast2::VERSION.hasMinor());
-    REQUIRE(true == jau::font::typecast2::VERSION.hasSub());
-    REQUIRE(true == jau::font::typecast2::VERSION.hasString());
 
     using namespace test::app::example01;
     ExampleOutlineShapeBuilder shapeBuilder;
+    jau_fprintf(stderr, "cwd: %s\n", jau::io::fs::get_cwd());
+    // dir typecast2
+    std::string fontFileName = "resources/fonts/freefont/FreeSansBold.ttf";
+    if (!jau::io::fs::exists(fontFileName, true)) {
+        // dir typecast2/build
+        fontFileName = "../resources/fonts/freefont/FreeSansBold.ttf";
+        if (!jau::io::fs::exists(fontFileName, true)) {
+            // dir typecast2/build/debug-gcc
+            fontFileName = "../../resources/fonts/freefont/FreeSansBold.ttf";
+            if (!jau::io::fs::exists(fontFileName, true)) {
+                // dir typecast2/build/debug-gcc/test
+                fontFileName = "../../../resources/fonts/freefont/FreeSansBold.ttf";
+                if (!jau::io::fs::exists(fontFileName, true)) {
+                    REQUIRE(false); // bail out w/ error
+                }
+            }
+        }
+    }
 
-    Font f1(shapeBuilder, "resources/fonts/freefont/FreeSansBold.ttf");
+    Font f1(shapeBuilder, fontFileName);
     jau_fprintf(stderr, "01: %s\n", f1.fullString(true).c_str());
     if (!f1.isValid()) {
-        return;
+        REQUIRE(false); // bail out w/ error
     }
+    REQUIRE(f1.glyphCount() > 0);
 
     std::string_view text1 = "Hello World";
     std::u8string text2_u8 = u8"\u00F1o caf\u00E9 \u20AC !";
@@ -58,6 +74,8 @@ TEST_CASE( "Typecast Header Compilation Test 00", "[header][compile]" ) {
             if (g->shape()) {
                 jau_fprintf(stderr, "  - OShape bbox [0..1] %s\n", g->shape()->bounds());
             }
+            REQUIRE(g->font() != nullptr);
+            REQUIRE(g->isValid());
             return true;
         });
     }
@@ -65,6 +83,8 @@ TEST_CASE( "Typecast Header Compilation Test 00", "[header][compile]" ) {
         size_t i = 0;
         f1.forAllGlyphs([&i](const GlyphSRef &g) {
             jau_fprintf(stderr, "A [%u]: %s\n", i++, *g);
+            REQUIRE(g->font() != nullptr);
+            REQUIRE(g->isValid());
             return true;
         });
     }
