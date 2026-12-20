@@ -25,6 +25,11 @@ for native targets *and* within the browser via [WebAssembly](https://webassembl
 
 ## Typecast2 Overview
 
+### API Documentation
+* [C++ API Doc](https://jausoft.com/projects/typecast2/build/documentation/cpp/html/index.html)
+  * [Font](https://jausoft.com/projects/typecast2/build/documentation/cpp/html/classjau_1_1font_1_1typecast2_1_1Font.html#details)
+  * [Glyph](https://jausoft.com/projects/typecast2/build/documentation/cpp/html/classjau_1_1font_1_1typecast2_1_1Glyph.html#details)
+
 ### File Formats
 
 OpenType fonts come in a small range of file format flavours. *Typecast* supports
@@ -32,16 +37,16 @@ the following:
 
 * ttf - The basic TrueType font file
 * otf - Essentially the same as ttf, but usually contain a PostScript
-  outline rather than a TrueType outline
+  outline rather than a TrueType outline *incomplete*
 * ttc - TrueType Collection file. This is a collection of fonts that share
   some common tables. Often utilised by far eastern fonts to make more
   efficient use of shared components
 * dfont - A Macintosh Font Suitcase resource file, with the resources in
-  the data fork - as utilised by MacOS X
+  the data fork - as utilised by MacOS X *incomplete*
 
 ### Export Formats
 
-* svg - Scalable Vector Graphics font data
+* svg - Scalable Vector Graphics font data *incomplete*
 
 ### Outlines
 
