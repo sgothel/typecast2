@@ -13,17 +13,20 @@
 #include <cstring>
 #include <iostream>
 #include <string>
-#include "jau/debug.hpp"
-#include "jau/font/typecast2/glyph.hpp"
-#include "jau/utf_dfa_decode.hpp"
 
-#include <jau/test/catch2_ext.hpp>
+#include <jau/debug.hpp>
+#include <jau/utf_dfa_decode.hpp>
 
 #include <jau/font/typecast2/Version.hpp>
 #include <jau/font/typecast2/font.hpp>
 #include <jau/font/typecast2/visitor.hpp>
 
+#include "ExampleOutlineShape.hpp"
+
+#include <jau/test/catch2_ext.hpp>
+
 using namespace jau::util;
+
 
 TEST_CASE( "Typecast Header Compilation Test 00", "[header][compile]" ) {
     std::cout << "jau::font::typecast2 version: " << jau::font::typecast2::VERSION << std::endl;
@@ -32,7 +35,10 @@ TEST_CASE( "Typecast Header Compilation Test 00", "[header][compile]" ) {
     REQUIRE(true == jau::font::typecast2::VERSION.hasSub());
     REQUIRE(true == jau::font::typecast2::VERSION.hasString());
 
-    jau::font::typecast2::Font f1("resources/fonts/freefont/FreeSansBold.ttf");
+    using namespace test::app::example01;
+    ExampleOutlineShapeBuilder shapeBuilder;
+
+    Font f1(shapeBuilder, "resources/fonts/freefont/FreeSansBold.ttf");
     jau_fprintf(stderr, "01: %s\n", f1.fullString(true).c_str());
     if (!f1.isValid()) {
         return;
@@ -46,14 +52,18 @@ TEST_CASE( "Typecast Header Compilation Test 00", "[header][compile]" ) {
         size_t i = 0;
         jau_fprintf(stderr, "Text: %u: %s\n", jau::utf::dfa::length_u8(t), t);
         jau::math::geom::plane::AffineTransform transform; // identity
-        f1.processString(transform, t, [&i](const jau::font::typecast2::GlyphSRef &g, const jau::math::geom::plane::AffineTransform&) {
+        f1.processString(transform, t, [&i](const GlyphSRef &g, const jau::math::geom::plane::AffineTransform&) {
             jau_fprintf(stderr, "- T [%u]: %s\n", i++, *g);
+            jau_fprintf(stderr, "  - Glyph  bbox [0..1] %s\n", g->bounds());
+            if (g->shape()) {
+                jau_fprintf(stderr, "  - OShape bbox [0..1] %s\n", g->shape()->bounds());
+            }
             return true;
         });
     }
     {
         size_t i = 0;
-        f1.forAllGlyphs([&i](const jau::font::typecast2::GlyphSRef &g) {
+        f1.forAllGlyphs([&i](const GlyphSRef &g) {
             jau_fprintf(stderr, "A [%u]: %s\n", i++, *g);
             return true;
         });

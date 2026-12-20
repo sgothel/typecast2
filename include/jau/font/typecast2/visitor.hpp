@@ -40,7 +40,8 @@ namespace jau::font::typecast2 {
      * @param glyph Glyph which may contain an OutlineShape via Glyph::getShape().
      * @return true to continue, otherwise false to end traversal
      */
-    typedef jau::function<bool(const GlyphSRef&)> GlyphVisitorCB;
+    template <jau::math::geom::OutlinesReadOnlyConcept OutlineShape>
+    using GlyphVisitorCB = jau::function<bool(const GlyphSRef<OutlineShape>&)>;
 
     /**
      * Visiting the given Glyph w/ its applied `AffineTransform`.
@@ -50,7 +51,8 @@ namespace jau::font::typecast2 {
      * @param transform the `AffineTransform` applied on the glyph's bounds
      * @return true to continue, otherwise false to end traversal
      */
-    typedef jau::function<bool(const GlyphSRef&, const jau::math::geom::plane::AffineTransform&)> GlyphTransformVisitorCB;
+    template <jau::math::geom::OutlinesReadOnlyConcept OutlineShape>
+    using GlyphTransformVisitorCB = jau::function<bool(const GlyphSRef<OutlineShape>&, const jau::math::geom::plane::AffineTransform&)>;
 
 }  // namespace jau::font::typecast2
 

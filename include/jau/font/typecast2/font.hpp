@@ -40,6 +40,7 @@
 #include <jau/font/typecast2/glyph.hpp>
 #include <jau/font/typecast2/metrics.hpp>
 #include <jau/font/typecast2/misc/typetools.hpp>
+#include <jau/font/typecast2/ot/point.hpp>
 #include <jau/font/typecast2/ot/table/cmap.hpp>
 #include <jau/font/typecast2/ot/table/hdmx.hpp>
 #include <jau/font/typecast2/ot/table/head.hpp>
@@ -56,11 +57,35 @@
 
 namespace jau::font::typecast2 {
 
+    /// User provided OutlineShape builder, see ExampleOutlineShapeBuilder @ ExampleOutlineShape.hpp
+    template <jau::math::geom::OutlinesReadOnlyConcept OutlineShapeT>
+    struct OutlineShapeBuilder {
+        /// Used OutlineShape
+        using OutlineShape = OutlineShapeT;
+        /// Used shared_ptr<OutlineShape>
+        using OutlineShapeSRef = std::shared_ptr<OutlineShape>;
+
+        /// Used Glyph<OutlineShape>
+        using GlyphOS = Glyph<OutlineShape>;
+        /// Used std::shared_ptr<Glyph<OutlineShape>>
+        using GlyphOSSRef = std::shared_ptr<GlyphOS>;
+
+        /// User provided OutlineShape builder based on given ot::Glyph and unitsPerEM
+        using BuildShapeFunc = jau::function<OutlineShapeSRef(float unitsPerEM, const ot::Glyph &glyph)>;
+        /// User provided OutlineShape builder for an empty contour shape based on given jau::math::geom::AABBox3f and unitsPerEM
+        using BuildEmptyShapeFunc = jau::function<OutlineShapeSRef(float unitsPerEM, const jau::math::geom::AABBox3f &box)>;
+
+        BuildShapeFunc buildShape;
+        BuildEmptyShapeFunc buildEmptyShape;
+    };
+
     /**
-     * Example User Font wrapper for Typecast2 implementation.
+     * User Font wrapper for Typecast2 implementation.
      *
-     * A more graphical usable variant can be found within [Gamp](https://jausoft.com/cgit/gamp.git/about/),
-     * where the OutlineShape and TypecastRenderer is available to produce the shape.
+     * User defined geometry semantics are injected via the user provided
+     * jau::math::geom::OutlinesReadOnlyConcept conforming implementation
+     * as well as the provided OutlineShapeBuilder.
+     * For inspiration, see test::app::example01::SampleOutlineShape in ExampleOutlineShape.hpp.
      *
      * TrueType Font Specification:
      * - http://www.freetype.org/freetype2/documentation.html
@@ -79,8 +104,23 @@ namespace jau::font::typecast2 {
      * @see Glyph
      * @see Metrics
      */
-    class Font : public Validity<Font> {
+    template <jau::math::geom::OutlinesReadOnlyConcept OutlineShapeT>
+    class Font : public Validity<Font<OutlineShapeT>> {
       public:
+        /// Used OutlineShape
+        using OutlineShape = OutlineShapeT;
+        using FontValidity = Validity<Font<OutlineShape>>;
+        using FontValidity::isValid;
+
+        /// Used shared_ptr<OutlineShape>
+        using OutlineShapeSRef = std::shared_ptr<OutlineShape>;
+        /// Used Glyph<OutlineShape>
+        using GlyphOS = Glyph<OutlineShape>;
+        /// Used std::shared_ptr<Glyph<OutlineShape>>
+        using GlyphOSSRef = std::shared_ptr<GlyphOS>;
+        /// Used OutlineShapeBuilder<OutlineShape>
+        using FontOutlineShapeBuilder = OutlineShapeBuilder<OutlineShape>;
+
         static constexpr uint16_t NAME_COPYRIGHT = 0;       ///< font name index for name table
         static constexpr uint16_t NAME_FAMILY = 1;          ///< font name index for name table
         static constexpr uint16_t NAME_SUBFAMILY = 2;       ///< font name index for name table
@@ -92,7 +132,10 @@ namespace jau::font::typecast2 {
 
         static constexpr uint32_t UNDEF_SYMBOL = 0xffffu;   ///< The undefined (unicode) `codepoint` symbol, `UNDEF_SYMBOL`
 
-      protected:
+      private:
+        using FontValidity::invalidate;
+        using FontValidity::setValid;
+
         /**
          * Glyph symbol and ID tuple of the `cmap` table, caching the lazily created glyph.
          * @see Glyph
@@ -101,13 +144,14 @@ namespace jau::font::typecast2 {
             uint32_t m_codepoint;
             uint16_t m_id;
             std::string m_name;  ///< glyph name from `post` table, empty if n/a
-            GlyphSRef m_glyph;   ///< lazily created glyph, see glyphImpl()
+            GlyphOSSRef m_glyph;   ///< lazily created glyph, see glyphImpl()
 
             constexpr SymAndID(const uint32_t codepoint, const uint16_t id, const std::string_view name) noexcept
             : m_codepoint(codepoint), m_id(id), m_name(name) { }
         };
-        SymAndID m_undefSymAndID = SymAndID(UNDEF_SYMBOL, Glyph::ID_UNKNOWN, Glyph::dotUndefName);  ///< pre-created undefined glyph, `UNDEF_VALUE`
+        SymAndID m_undefSymAndID = SymAndID(UNDEF_SYMBOL, GlyphOS::ID_UNKNOWN, GlyphOS::dotUndefName);  ///< pre-created undefined glyph, `UNDEF_VALUE`
 
+        FontOutlineShapeBuilder m_shapeBuilder = nullptr;
         ot::TTFontSRef m_font;
         ot::table::CmapFormatSRef m_cmapFormat;
         uint32_t m_cmapEntries;
@@ -119,7 +163,6 @@ namespace jau::font::typecast2 {
         uint8_t m_platform;
         uint8_t m_encoding;
 
-      private:
         void init_font_cmapFormat() noexcept {
             if (!do_noexcept([&]() {
                     m_font = std::make_shared<ot::TTFont>();
@@ -223,18 +266,15 @@ namespace jau::font::typecast2 {
         /**
          * Returns the glyph for the given `cmap` tuple, creating and caching it on first access.
          *
-         * TODO: JOGL uses `OutlineShape` bounds,
-         *       which is replaced by the glyph's em-sized bounding box here.
-         *
          * @param key the `cmap` tuple
          * @return the glyph, never nullptr
          */
-        GlyphSRef glyphImpl(SymAndID &key) const noexcept {
+        GlyphOSSRef glyphImpl(SymAndID &key) const noexcept {
             if (nullptr != key.m_glyph) {
                 return key.m_glyph;
             }
             const ot::GlyphSRef glyph = m_font->glyph(key.m_id);
-            const bool isUndefined = Glyph::ID_UNKNOWN == key.m_id || Glyph::isUndefName(key.m_name);
+            const bool isUndefined = GlyphOS::ID_UNKNOWN == key.m_id || GlyphOS::isUndefName(key.m_name);
             // Whitespace/Undefined: Drop full height 'metrics.ascentFU() - metrics.descentFU()', b/c of non-existing shape height.
             // Otherwise, layout on AABBox3f or created empty shape would pick up such default hhea-table ascent which might exceed actual string height.
             // In Gamp/JOGL we use 'OutlineShape' to determine the whitespace and producing the shape w/ `TypecastRenderer`,
@@ -244,20 +284,23 @@ namespace jau::font::typecast2 {
             int32_t glyph_leftsidebearings;
             bool isWhitespace;
             jau::math::geom::AABBox3f glyph_bbox;
-            // std::shared_ptr<OutlineShape> shape;
+            OutlineShapeSRef shape;
             if (nullptr != glyph) {
                 glyph_advance = glyph->advanceWidth();
                 glyph_leftsidebearings = glyph->leftSideBearing();
                 glyph_bbox = glyph->bbox();
-                if (0 < glyph->pointCount()) {
+                OutlineShapeSRef os = m_shapeBuilder.buildShape(m_metrics.unitsPerEM(), *glyph);
+                // ot::PointVec glyph_points;
+                // glyph->movePointData(glyph_points);
+                if (0 < os->vertexCount()) {
                     // Case 1: Either valid contour glyph, undefined or a whitespace (Case 2 with zero-area shape)
                     isWhitespace = isUndefined ? false : glyph_bbox.hasZeroArea2D();
-                    // shape = ( !isWhitespace && !isUndefined ) || Glyph.ID_UNKNOWN == key.id ? os : null;
+                    shape = ( !isWhitespace && !isUndefined ) || GlyphOS::ID_UNKNOWN == key.m_id ? os : nullptr;
                 } else {
                     // Case 2: Non-contour glyph -> whitespace or undefined
                     isWhitespace = !isUndefined;
                     glyph_bbox = jau::math::geom::AABBox3f({0.f, 0.f, 0.f}, {float(glyph_advance), whitespace_ascent, 0.f});
-                    // shape = Glyph.ID_UNKNOWN == key.id ? TypecastRenderer.buildEmptyShape(metrics.getUnitsPerEM(), glyph_bbox) : null;
+                    shape = GlyphOS::ID_UNKNOWN == key.m_id ? m_shapeBuilder.buildEmptyShape(m_metrics.unitsPerEM(), glyph_bbox) : nullptr;
                 }
             } else {
                 // Case 3: No glyph description available -> whitespace or undefined
@@ -265,19 +308,19 @@ namespace jau::font::typecast2 {
                 glyph_leftsidebearings = 0;
                 isWhitespace = !isUndefined;
                 glyph_bbox = jau::math::geom::AABBox3f({0.f, 0.f, 0.f}, {float(glyph_advance), whitespace_ascent, 0.f});
-                // shape = Glyph.ID_UNKNOWN == key.id ? TypecastRenderer.buildEmptyShape(metrics.getUnitsPerEM(), glyph_bbox) : null;
+                shape = GlyphOS::ID_UNKNOWN == key.m_id ? m_shapeBuilder.buildEmptyShape(m_metrics.unitsPerEM(), glyph_bbox) : nullptr;
             }
             const ot::table::KernTable &kern = m_font->kernTable();
             const ot::table::KernSubtable *kernSub = kern ? kern.subtable0() : nullptr;
 
-            GlyphSRef result;
+            GlyphOSSRef result;
             do_noexcept([&]() {
-                result = std::make_shared<Glyph>(this, &m_metrics, key.m_codepoint, key.m_id, key.m_name,
-                                                 glyph_bbox, glyph_advance, glyph_leftsidebearings, kernSub,
-                                                 isUndefined, isWhitespace);
+                result = std::make_shared<GlyphOS>(this, &m_metrics, key.m_codepoint, key.m_id, key.m_name,
+                                                   glyph_bbox, glyph_advance, glyph_leftsidebearings, kernSub,
+                                                   std::move(shape), isUndefined, isWhitespace); // consuming/move shape
             });
             if (glyph) {
-                glyph->clearPointData();
+                glyph->clearPointData(); // save heap
             }
             if (result && result->isValid()) {
                 key.m_glyph = result;
@@ -288,7 +331,9 @@ namespace jau::font::typecast2 {
         }
 
       public:
-        Font() noexcept { init_font_cmapFormat(); }
+        Font(const FontOutlineShapeBuilder &shapeBuilder) noexcept
+        : m_shapeBuilder(shapeBuilder)
+        { init_font_cmapFormat(); }
 
         Font(const Font &) = delete;
         Font &operator=(const Font &) = delete;
@@ -301,8 +346,9 @@ namespace jau::font::typecast2 {
          *
          * @param font the composed TrueType font, must be valid
          */
-        Font(ot::TTFontSRef font) noexcept
-        : m_font(std::move(font)) {
+        Font(const FontOutlineShapeBuilder &shapeBuilder, ot::TTFontSRef font) noexcept
+        : m_shapeBuilder(shapeBuilder), m_font(std::move(font))
+        {
             init();
         }
 
@@ -312,7 +358,9 @@ namespace jau::font::typecast2 {
          * @param fontset the OT font collection, its first font will be taken and must be valid
          * @see Font(const ot::TTFont &)
          */
-        Font(const ot::OTFontCollection &fontset) noexcept {
+        Font(const FontOutlineShapeBuilder &shapeBuilder, const ot::OTFontCollection &fontset) noexcept
+        : m_shapeBuilder(shapeBuilder)
+        {
             set(fontset);
         }
 
@@ -323,7 +371,7 @@ namespace jau::font::typecast2 {
             m_codepointToGlyph.clear();
             m_nameToGlyph.clear();
             m_metrics = Metrics();
-            m_undefSymAndID = SymAndID(UNDEF_SYMBOL, Glyph::ID_UNKNOWN, Glyph::dotUndefName);  ///< pre-created undefined glyph, `UNDEF_VALUE`
+            m_undefSymAndID = SymAndID(UNDEF_SYMBOL, GlyphOS::ID_UNKNOWN, GlyphOS::dotUndefName);  ///< pre-created undefined glyph, `UNDEF_VALUE`
             m_platform = 0;
             m_encoding = 0;
             if (m_font) {
@@ -340,8 +388,8 @@ namespace jau::font::typecast2 {
          * @return the Font instance, or empty if the file doesn't exist, cannot be read or is invalid
          * @see Font(const ot::TTFont &)
          */
-        Font(const std::string &path) noexcept
-        : Font(ot::OTFontCollection(path))
+        Font(const FontOutlineShapeBuilder &shapeBuilder, const std::string &path) noexcept
+        : Font(shapeBuilder, ot::OTFontCollection(path))
         { }
 
         /**
@@ -478,25 +526,25 @@ namespace jau::font::typecast2 {
         /** Returns the glyph ID mapped to given (unicode) `codepoint` symbol. */
         uint16_t glyphID(const uint32_t codepoint) const noexcept {
             const auto it = m_codepointToGlyph.find(codepoint);
-            return m_codepointToGlyph.end() != it ? it->second.m_id : Glyph::ID_UNKNOWN;
+            return m_codepointToGlyph.end() != it ? it->second.m_id : GlyphOS::ID_UNKNOWN;
         }
 
         /** Returns the glyph mapped to given `name`. */
-        GlyphSRef glyphByName(const std::string_view name) noexcept {
+        GlyphOSSRef glyphByName(const std::string_view name) noexcept {
             const auto it = m_nameToGlyph.find(std::string(name));
             return m_nameToGlyph.end() != it ? glyphImpl(it->second)
                                              : m_undefSymAndID.m_glyph;
         }
 
         /** Returns the glyph mapped to given (unicode) `codepoint` symbol. */
-        GlyphSRef glyphByCodepoint(const uint32_t codepoint) noexcept {
+        GlyphOSSRef glyphByCodepoint(const uint32_t codepoint) noexcept {
             const auto it = m_codepointToGlyph.find(codepoint);
             return m_codepointToGlyph.end() != it ? glyphImpl(it->second)
                                                   : m_undefSymAndID.m_glyph;
         }
 
         /** Returns the glyph using given ID, see `glyphCount()`. */
-        GlyphSRef glyphByID(const uint16_t glyphID) noexcept {
+        GlyphOSSRef glyphByID(const uint16_t glyphID) noexcept {
             const auto it = m_idToGlyph.find(glyphID);
             return m_idToGlyph.end() != it ? glyphImpl(it->second)
                                            : m_undefSymAndID.m_glyph;
@@ -526,7 +574,7 @@ namespace jau::font::typecast2 {
          * Warning: All glyphs will be cached.
          * @param visitor handling each glyph
          */
-        void forAllGlyphs(const GlyphVisitorCB &visitor) noexcept {
+        void forAllGlyphs(const GlyphVisitorCB<OutlineShape> &visitor) noexcept {
             if (!isValid()) {
                 return;
             }
@@ -652,7 +700,7 @@ namespace jau::font::typecast2 {
 
             int32_t y = 0;
             int32_t advanceTotal = 0;
-            const Glyph *leftGlyph = nullptr;
+            const GlyphOS *leftGlyph = nullptr;
 
             uint32_t codepoint = 0;
             const uint8_t *data_next = reinterpret_cast<const uint8_t*>(utf8_text.data());
@@ -710,12 +758,11 @@ namespace jau::font::typecast2 {
         }
 
         /**
-         * Returns the transformed bounds of the given text, visiting each glyph w/ its applied `AffineTransform`.
+         * Returns accurate bounding box by taking each glyph's font em-sized OutlineShape into account.
          *
-         * TODO: JOGL's `processString(..)` uses `OutlineShape` bounds,
-         *       which is replaced by the glyph's em-sized bounding box here. See `glyphImpl`.
-         * Note: Since there is no `OutlineShape` involved, this is equal to `glyphBounds(text)` with the additional `transform` applied.
+         * Glyph shape bounds is based on each glyph's OutlineShape and `hhea' composed line height.
          *
+         * This method is only exposed to validate the produced OutlineShape against glyphBounds(std::string_view).
          * @param transform the `AffineTransform` applied on the glyph's bounds
          * @param utf8_text UTF8 text string
          * @return the transformed bounding box of the given text in font em-size [0..1]
@@ -724,7 +771,7 @@ namespace jau::font::typecast2 {
         jau::math::geom::AABBox3f glyphShapeBounds(const jau::math::geom::plane::AffineTransform &transform,
                                                    const std::string_view utf8_text) noexcept {
             return processString(transform, utf8_text,
-                                 [](const GlyphSRef&, const jau::math::geom::plane::AffineTransform&) noexcept { return true; });
+                                 [](const GlyphOSSRef&, const jau::math::geom::plane::AffineTransform&) noexcept { return true; });
         }
 
         /**
@@ -734,9 +781,6 @@ namespace jau::font::typecast2 {
          * The processed shapes are in font em-size [0..1],
          * but can be adjusted with the given transform, progressed and passed to the visitor.
          *
-         * TODO: JOGL's `processString(..)` uses `OutlineShape` bounds,
-         *       which is replaced by the glyph's em-sized bounding box here. See `glyphImpl`.
-         *
          * @param transform the `AffineTransform` applied on the glyph's bounds
          * @param utf8_text UTF8 text string
          * @param visitor handling each glyph w/ its applied `AffineTransform`
@@ -744,7 +788,7 @@ namespace jau::font::typecast2 {
          */
         jau::math::geom::AABBox3f processString(const jau::math::geom::plane::AffineTransform &transform,
                                                 const std::string_view utf8_text,
-                                                const GlyphTransformVisitorCB &visitor) noexcept
+                                                const GlyphTransformVisitorCB<OutlineShape> &visitor) noexcept
         {
             jau::math::geom::AABBox3f res;
             jau::math::geom::plane::AffineTransform aff_mat;
@@ -756,7 +800,7 @@ namespace jau::font::typecast2 {
 
             float y = 0.f;
             float advanceTotal = 0.f;
-            const Glyph *leftGlyph = nullptr;
+            const GlyphOS *leftGlyph = nullptr;
 
             uint32_t codepoint = 0;
             const uint8_t *data_next = reinterpret_cast<const uint8_t*>(utf8_text.data());
@@ -772,7 +816,7 @@ namespace jau::font::typecast2 {
                     // reset transform
                     aff_mat = transform;
                     const GlyphSRef g = glyphByCodepoint(codepoint);
-                    if (nullptr == g) {
+                    if (!g) {
                         continue;
                     }
                     if (g->isUndefined()) {
@@ -790,11 +834,11 @@ namespace jau::font::typecast2 {
                         advanceTotal += g->advanceWidth();
                     } else {
                         // regular contour
-                        if (nullptr != leftGlyph) {
+                        if (leftGlyph) {
                             advanceTotal += leftGlyph->kerning(g->id());
                         }
                         aff_mat.translate(advanceTotal, y);
-                        res.resize(aff_mat.transform(g->bounds()));
+                        res.resize(aff_mat.transform(g->shape()->bounds())); // actual OutlineShape bounds
                         if (!visitor(g, aff_mat)) {
                             return res;
                         }
@@ -876,6 +920,86 @@ namespace jau::font::typecast2 {
         }
     };
 
+    /**
+     * Returns the hash code based on the font's `NAME_UNIQUNAME`.
+     */
+    template <jau::math::geom::OutlinesReadOnlyConcept OutlineShape>
+    size_t Glyph<OutlineShape>::hashCode() const noexcept {
+        if (nullptr == m_font) {
+            return 0;
+        }
+        // 31 * x == (x << 5) - x
+        const size_t hash = 31 + m_font->hashCode();
+        return (hash << 5) - hash + m_id;
+    }
+
+    /**
+     * Returns true if other instance is of same font and same glyph ID.
+     */
+    template <jau::math::geom::OutlinesReadOnlyConcept OutlineShape>
+    bool Glyph<OutlineShape>::equals(const Glyph<OutlineShape> &o) const noexcept {
+        if (this == &o) {
+            return true;
+        }
+        return nullptr != m_font && nullptr != o.m_font &&
+               m_font->equals(*o.m_font) && o.m_id == m_id;
+    }
+
+    /**
+     * Returns all glyph details as string.
+     */
+    template <jau::math::geom::OutlinesReadOnlyConcept OutlineShape>
+    std::string Glyph<OutlineShape>::fullString() const noexcept {
+        // FIXME
+        const ot::table::PostTable *post = m_font ? &m_font->postTable() : nullptr;
+        std::string sb;
+        jau::reserve_string(sb, 2 * jau::cfmt::default_string_capacity + 1);
+        std::string contour_s;
+        jau::reserve_string(contour_s, jau::cfmt::default_string_capacity + 1);
+        if (isNonContour()) {
+            jau_append_string(contour_s, "non-cont(%s%s)",
+                              isWhitespace() ? "whitespace" : "",
+                              isUndefined() ? "undefined" : "");
+        } else {
+            jau_append_string(contour_s, "contour");
+        }
+        jau_append_string(sb, "Glyph[id 0x%x, cp 0x%x, name '%s', '%s', %s, ",
+                          m_id, m_codepoint, m_name, jau::utf::codepointToUTF8(m_codepoint), contour_s);
+        if (m_shape) {
+            jau_append_string(sb, "shape[%uo, %uv, %s], ",
+                              m_shape->outlineCount(), m_shape->vertexCount(), m_shape->isComplex() ? "complex" : "simple");
+        } else {
+            jau_append_string(sb, "shape[nil], ");
+        }
+        jau_append_string(sb, "advance %d, leftSideBearings %d, %s]",
+                          m_advance, m_leftSideBearings, boundsFU().toStirng());
+
+        jau_append_string(sb, "\n    Kerning: size %u, horiz %s, cross %s", kerningPairCount(),
+                          isKerningHorizontal() ? "true" : "false",
+                          isKerningCrossstream() ? "true" : "false");
+        const int32_t left = m_id;
+        for (size_t i = 0; i < m_kerning.size(); ++i) {
+            const uint16_t right = m_kerning[i].m_rightGlyphID;
+            const std::string leftS = post ? std::string(post->glyphName(left)) + "/" + std::to_string(left)
+                                                      : std::to_string(left);
+            const std::string rightS = post ? std::string(post->glyphName(right)) + "/" + std::to_string(right)
+                                                       : std::to_string(left);
+            jau_append_string(sb, "\n      kp[%u]: %s -> %s = %d", i, leftS, rightS, m_kerning[i].m_value);
+        }
+        return sb;
+    }
+
 }  // namespace jau::font::typecast2
+
+/** \example ExampleOutlineShape.hpp
+ * Example implementation of jau::math::geom::OutlinesReadOnlyConcept and namespace jau::font::typecast2::OutlineShapeBuilder,
+ * to instantiate jau::font::typecast2::Font and jau::font::typecast2::Glyph. See TestFontBringup01.cpp unit test.
+ */
+
+/** \example TestFontBringup01.cpp
+ * Small unit tests demonstrating UTF-8 jau::font::typecast2::Glyph lookup of a jau::font::typecast2::Font,
+ * utilizing an example implementation of jau::math::geom::OutlinesReadOnlyConcept
+ * and namespace jau::font::typecast2::OutlineShapeBuilder (ExampleOutlineShape.hpp).
+ */
 
 #endif  // JAU_FONT_TYPECAST_FONT_HPP_

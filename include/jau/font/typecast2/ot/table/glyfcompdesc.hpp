@@ -140,9 +140,6 @@ namespace jau::font::typecast2::ot::table {
             const GlyfDescript *const gd = referencedGlyph(last);
             if (nullptr != gd) {
                 return last.firstIndex() + gd->pointCount();
-                // FIXME gd is buggy
-                // FIXME this->parentTable is buggy
-                // last OK
             }
             return 0;
         }

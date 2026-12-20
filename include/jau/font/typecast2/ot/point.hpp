@@ -74,6 +74,7 @@ namespace jau::font::typecast2::ot {
     /// Denotes a no-point sentinel, e.g. when retrieving a point by index etc.
     inline constexpr Point npoint = Point(std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::min(), false, false);
 
+    typedef std::vector<Point> PointVec;
 
     inline std::ostream &operator<<(std::ostream &out, const Point &v) {
         out << v.toString();

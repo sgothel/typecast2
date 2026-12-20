@@ -30,8 +30,6 @@
 
 namespace jau::font::typecast2::ot {
 
-    typedef std::vector<Point> PointVec;
-
     /**
      * An individual glyph within a font.
      *
@@ -75,6 +73,12 @@ namespace jau::font::typecast2::ot {
 
         /// Clear the point data of this glyph.
         void clearPointData() noexcept { m_points.clear(); }
+
+        /// Transfers the point data to the target and create an empty PointVec in this instance
+        void movePointData(PointVec &target) noexcept {
+            target = std::move(m_points);
+            m_points = PointVec();
+        }
 
         /// hmtx value
         constexpr int32_t advanceWidth() const noexcept { return m_advanceWidth; }
