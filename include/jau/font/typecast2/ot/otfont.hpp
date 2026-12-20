@@ -275,8 +275,8 @@ namespace jau::font::typecast2::ot {
         /** Return number of {@link Glyph} IDs available, i.e. retrievable via glyph(uint16_t) [0..count). */
         virtual uint16_t glyphCount() const noexcept = 0;
 
-        /** Return the {@link Glyph} using given ID, see glyphCount(). */
-        virtual GlyphSRef glyph(const uint16_t i) const noexcept = 0;
+        /** Create the {@link Glyph} using given ID, see glyphCount(). */
+        virtual Glyph createGlyph(const uint16_t i) const noexcept = 0;
 
         /**
          * Returns the record string of the name record at the given index.

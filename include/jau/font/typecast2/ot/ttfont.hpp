@@ -233,25 +233,23 @@ namespace jau::font::typecast2::ot {
         /**
          * Return the {@link Glyph} using given ID, see glyphCount().
          */
-        GlyphSRef glyph(const uint16_t i) const noexcept override{
+        Glyph createGlyph(const uint16_t i) const noexcept override {
             const table::GlyfTable &glyf = glyfTable();
             if (!glyf) {
-                return nullptr;
+                return TTGlyph();
             }
             if (i >= glyf.size()) {
-                return nullptr;
+                return TTGlyph();
             }
             const table::HmtxTable &hmtx = hmtxTable();
             if (!hmtx) {
-                return nullptr;
+                return TTGlyph();
             }
             const table::GlyfDescript *glyfDescr = glyf.description(i);
             if (!glyfDescr) {
-                return nullptr;
+                return TTGlyph();
             }
-            GlyphSRef r;
-            do_noexcept([&](){ r = std::make_shared<TTGlyph>(*glyfDescr, hmtx.leftSideBearing(i), hmtx.advanceWidth(i)); });
-            return r->isValid() ? r : nullptr;
+            return TTGlyph(*glyfDescr, hmtx.leftSideBearing(i), hmtx.advanceWidth(i));
         }
 
         /**

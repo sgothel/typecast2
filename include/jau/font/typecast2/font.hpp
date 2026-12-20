@@ -273,7 +273,7 @@ namespace jau::font::typecast2 {
             if (nullptr != key.m_glyph) {
                 return key.m_glyph;
             }
-            const ot::GlyphSRef glyph = m_font->glyph(key.m_id);
+            const ot::Glyph glyph = m_font->createGlyph(key.m_id); // transient
             const bool isUndefined = GlyphOS::ID_UNKNOWN == key.m_id || GlyphOS::isUndefName(key.m_name);
             // Whitespace/Undefined: Drop full height 'metrics.ascentFU() - metrics.descentFU()', b/c of non-existing shape height.
             // Otherwise, layout on AABBox3f or created empty shape would pick up such default hhea-table ascent which might exceed actual string height.
@@ -285,11 +285,11 @@ namespace jau::font::typecast2 {
             bool isWhitespace;
             jau::math::geom::AABBox3f glyph_bbox;
             OutlineShapeSRef shape;
-            if (nullptr != glyph) {
-                glyph_advance = glyph->advanceWidth();
-                glyph_leftsidebearings = glyph->leftSideBearing();
-                glyph_bbox = glyph->bbox();
-                OutlineShapeSRef os = m_shapeBuilder.buildShape(m_metrics.unitsPerEM(), *glyph);
+            if (glyph.isValid()) {
+                glyph_advance = glyph.advanceWidth();
+                glyph_leftsidebearings = glyph.leftSideBearing();
+                glyph_bbox = glyph.bbox();
+                OutlineShapeSRef os = m_shapeBuilder.buildShape(m_metrics.unitsPerEM(), glyph);
                 // ot::PointVec glyph_points;
                 // glyph->movePointData(glyph_points);
                 if (0 < os->vertexCount()) {
@@ -319,9 +319,6 @@ namespace jau::font::typecast2 {
                                                    glyph_bbox, glyph_advance, glyph_leftsidebearings, kernSub,
                                                    std::move(shape), isUndefined, isWhitespace); // consuming/move shape
             });
-            if (glyph) {
-                glyph->clearPointData(); // save heap
-            }
             if (result && result->isValid()) {
                 key.m_glyph = result;
             } else {

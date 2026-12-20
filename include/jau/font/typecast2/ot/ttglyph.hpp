@@ -75,6 +75,8 @@ namespace jau::font::typecast2::ot {
         }
 
       public:
+        constexpr TTGlyph() noexcept = default;
+
         TTGlyph(const TTGlyph &) = default;
         TTGlyph &operator=(const TTGlyph &) = default;
         TTGlyph(TTGlyph &&) noexcept = default;

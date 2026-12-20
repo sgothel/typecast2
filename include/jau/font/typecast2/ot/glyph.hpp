@@ -19,9 +19,7 @@
 #define JAU_FONT_TYPECAST_OT_GLYPH_HPP_
 
 #include <cstdint>
-#include <memory>
 #include <string>
-#include <vector>
 
 #include <jau/validity.hpp>
 
@@ -48,6 +46,8 @@ namespace jau::font::typecast2::ot {
             m_points.clear();
         }
       public:
+        constexpr Glyph() noexcept = default;
+
         Glyph(const Glyph &) = default;
         Glyph &operator=(const Glyph &) = default;
         Glyph(Glyph &&) noexcept = default;
@@ -71,14 +71,8 @@ namespace jau::font::typecast2::ot {
          */
         constexpr const jau::math::geom::AABBox3f &bbox() const noexcept { return m_bbox; }
 
-        /// Clear the point data of this glyph.
-        void clearPointData() noexcept { m_points.clear(); }
-
-        /// Transfers the point data to the target and create an empty PointVec in this instance
-        void movePointData(PointVec &target) noexcept {
-            target = std::move(m_points);
-            m_points = PointVec();
-        }
+        /// Erase the point data of this glyph.
+        void erasePointData() noexcept { m_points = PointVec(); }
 
         /// hmtx value
         constexpr int32_t advanceWidth() const noexcept { return m_advanceWidth; }
@@ -124,7 +118,6 @@ namespace jau::font::typecast2::ot {
             m_advanceWidth = static_cast<int32_t>((static_cast<int64_t>(m_advanceWidth) * factor) >> 6);
         }
     };
-    typedef std::shared_ptr<Glyph> GlyphSRef;
 
 }  // namespace jau::font::typecast2::ot
 
