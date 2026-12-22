@@ -10,7 +10,7 @@ This project's canonical repositories is hosted on [Gothel Software](https://jau
 
 It is derived from David Schweinsberg's [Typecast](http://dcsch.github.io/typecast/) Java library.
 
-[JogAmp](https://jogamp.org/) utilizes *Typecast* and maintains a [jogl\_patches branch](https://jogamp.org/cgit/typecast.git/log/?h=jogl\_patches),
+[JogAmp](https://jogamp.org/) utilizes *Typecast* since 2011-04-01 and maintains a [jogl\_patches branch](https://jogamp.org/cgit/typecast.git/log/?h=jogl\_patches),
 which is the base of this derivative.
 
 Primary objective is to add font rendering to [Gamp](https://jausoft.com/cgit/gamp.git/about/),
