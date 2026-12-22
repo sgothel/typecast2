@@ -283,8 +283,8 @@ namespace jau::font::typecast2::ot {
          *
          * @see table::Name::recordsRecordString()
          */
-        std::string_view name(const uint16_t nameIndex) const noexcept {
-            return m_nameTable ? m_nameTable.recordsRecordString(nameIndex) : std::string_view();
+        jau::cstring_view name(const uint16_t nameIndex) const noexcept {
+            return m_nameTable ? m_nameTable.recordsRecordString(nameIndex) : jau::cstring_view();
         }
 
         /**

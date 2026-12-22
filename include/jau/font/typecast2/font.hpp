@@ -20,6 +20,8 @@
 #include <string_view>
 #include <unordered_map>
 
+#include <jau/basic_collections.hpp>
+#include <jau/cstring_view.hpp>
 #include <jau/cpp_lang_util.hpp>
 #include <jau/debug.hpp>
 #include <jau/string_cfmt.hpp>
@@ -71,6 +73,8 @@ namespace jau::font::typecast2 {
 
         BuildShapeFunc buildShape;
         BuildEmptyShapeFunc buildEmptyShape;
+
+        bool isValid() const noexcept { return buildShape != nullptr && buildEmptyShape != nullptr; }
     };
 
     /**
@@ -137,22 +141,22 @@ namespace jau::font::typecast2 {
         struct SymAndID final {
             uint32_t m_codepoint;
             uint16_t m_id;
-            std::string m_name;  ///< glyph name from `post` table, empty if n/a
+            jau::cstring_view m_name;  ///< glyph name from `post` table, empty if n/a
             GlyphOSSRef m_glyph;   ///< lazily created glyph, see glyphImpl()
 
-            constexpr SymAndID(const uint32_t codepoint, const uint16_t id, const std::string_view name) noexcept
+            constexpr SymAndID(const uint32_t codepoint, const uint16_t id, const jau::cstring_view name) noexcept
             : m_codepoint(codepoint), m_id(id), m_name(name) { }
         };
         SymAndID m_undefSymAndID = SymAndID(UNDEF_SYMBOL, GlyphOS::ID_UNKNOWN, GlyphOS::dotUndefName);  ///< pre-created undefined glyph, `UNDEF_VALUE`
 
-        FontOutlineShapeBuilder m_shapeBuilder = nullptr;
+        FontOutlineShapeBuilder m_shapeBuilder = { .buildShape = nullptr, .buildEmptyShape = nullptr };
         ot::TTFontSRef m_font;
         ot::table::CmapFormatSRef m_cmapFormat;
         uint32_t m_cmapEntries;
         Metrics m_metrics;
         std::unordered_map<uint32_t, SymAndID> m_idToGlyph;
         std::unordered_map<uint32_t, SymAndID> m_codepointToGlyph;
-        std::unordered_map<std::string, SymAndID> m_nameToGlyph;
+        jau::CStringViewHashMap<SymAndID> m_nameToGlyph; // efficient cstring_view key map w/o storage
 
         uint8_t m_platform;
         uint8_t m_encoding;
@@ -218,9 +222,9 @@ namespace jau::font::typecast2 {
                     for (uint32_t codepoint = range.startCode(); codepoint <= range.endCode(); ++codepoint) {
                         const uint16_t id = m_cmapFormat->mapCharCode(codepoint);
                         if (0 < id) {
-                            std::string name;
+                            jau::cstring_view name;
                             if (post) {
-                                name.assign(post.glyphName(id));
+                                name = post.glyphName(id);
                             }
                             SymAndID value(codepoint, id, name);
                             if (!name.empty()) {
@@ -241,7 +245,7 @@ namespace jau::font::typecast2 {
             }
             m_metrics = Metrics(head, hhea);
 
-            glyphImpl(m_undefSymAndID);
+            m_undefSymAndID.m_glyph = createGlyphImpl(m_undefSymAndID.m_codepoint, m_undefSymAndID.m_id, m_undefSymAndID.m_name);
 
             setValid();
         }
@@ -258,21 +262,18 @@ namespace jau::font::typecast2 {
 
       protected:
         /**
-         * Returns the glyph for the given `cmap` tuple, creating and caching it on first access.
+         * Returns the glyph for the given `cmap` triple
          *
-         * @param key the `cmap` tuple
+         * @param codepoint the codepoint
+         * @param glyph_id the glyph ID
+         * @param glyph_name the glyph name
          * @return the glyph, never nullptr
          */
-        GlyphOSSRef glyphImpl(SymAndID &key) const noexcept {
-            if (nullptr != key.m_glyph) {
-                return key.m_glyph;
-            }
-            const ot::Glyph glyph = m_font->createGlyph(key.m_id); // transient
-            const bool isUndefined = GlyphOS::ID_UNKNOWN == key.m_id || GlyphOS::isUndefName(key.m_name);
+        GlyphOSSRef createGlyphImpl(const uint32_t codepoint, const uint16_t glyph_id, const jau::cstring_view glyph_name) const noexcept {
+            const ot::Glyph glyph = m_font->createGlyph(glyph_id); // transient
+            const bool isUndefined = GlyphOS::ID_UNKNOWN == glyph_id || GlyphOS::isUndefName(glyph_name);
             // Whitespace/Undefined: Drop full height 'metrics.ascentFU() - metrics.descentFU()', b/c of non-existing shape height.
             // Otherwise, layout on AABBox3f or created empty shape would pick up such default hhea-table ascent which might exceed actual string height.
-            // In Gamp/JOGL we use 'OutlineShape' to determine the whitespace and producing the shape w/ `TypecastRenderer`,
-            // here we simply use the Glyph's bounding box.
             const int32_t whitespace_ascent = 0;
             int32_t glyph_advance;
             int32_t glyph_leftsidebearings;
@@ -289,39 +290,43 @@ namespace jau::font::typecast2 {
                 if (0 < os->vertexCount()) {
                     // Case 1: Either valid contour glyph, undefined or a whitespace (Case 2 with zero-area shape)
                     isWhitespace = isUndefined ? false : glyph_bbox.hasZeroArea2D();
-                    shape = ( !isWhitespace && !isUndefined ) || GlyphOS::ID_UNKNOWN == key.m_id ? os : nullptr;
+                    shape = ( !isWhitespace && !isUndefined ) || GlyphOS::ID_UNKNOWN == glyph_id ? os : nullptr;
                 } else {
                     // Case 2: Non-contour glyph -> whitespace or undefined
                     isWhitespace = !isUndefined;
                     glyph_bbox = jau::math::geom::AABBox3f({0.f, 0.f, 0.f}, {float(glyph_advance), whitespace_ascent, 0.f});
-                    shape = GlyphOS::ID_UNKNOWN == key.m_id ? m_shapeBuilder.buildEmptyShape(m_metrics.unitsPerEM(), glyph_bbox) : nullptr;
+                    shape = GlyphOS::ID_UNKNOWN == glyph_id ? m_shapeBuilder.buildEmptyShape(m_metrics.unitsPerEM(), glyph_bbox) : nullptr;
                 }
             } else {
                 // Case 3: No glyph description available -> whitespace or undefined
-                glyph_advance = advanceWidthFU(key.m_id);
+                glyph_advance = advanceWidthFU(glyph_id);
                 glyph_leftsidebearings = 0;
                 isWhitespace = !isUndefined;
                 glyph_bbox = jau::math::geom::AABBox3f({0.f, 0.f, 0.f}, {float(glyph_advance), whitespace_ascent, 0.f});
-                shape = GlyphOS::ID_UNKNOWN == key.m_id ? m_shapeBuilder.buildEmptyShape(m_metrics.unitsPerEM(), glyph_bbox) : nullptr;
+                shape = GlyphOS::ID_UNKNOWN == glyph_id ? m_shapeBuilder.buildEmptyShape(m_metrics.unitsPerEM(), glyph_bbox) : nullptr;
             }
             const ot::table::KernTable &kern = m_font->kernTable();
             const ot::table::KernSubtable *kernSub = kern ? kern.subtable0() : nullptr;
 
             GlyphOSSRef result;
-            do_noexcept([&]() {
-                result = std::make_shared<GlyphOS>(this, &m_metrics, key.m_codepoint, key.m_id, key.m_name,
+            if (!do_noexcept([&]() {
+                result = std::make_shared<GlyphOS>(this, &m_metrics, codepoint, glyph_id, glyph_name,
                                                    glyph_bbox, glyph_advance, glyph_leftsidebearings, kernSub,
                                                    std::move(shape), isUndefined, isWhitespace); // consuming/move shape
-            });
-            if (result && result->isValid()) {
-                key.m_glyph = result;
-            } else {
-                key.m_glyph = m_undefSymAndID.m_glyph;
+            })) {
+                return m_undefSymAndID.m_glyph; // last resort
             }
-            return result;
+            if (result->isValid()) {
+                return result;
+            }
+            return m_undefSymAndID.m_glyph;
         }
 
       public:
+        /// Invalid font instance w/o FontOutlineShapeBuilder, can't be used for read or anything at all but move re-assignment.
+        Font() noexcept { invalidate_impl(); }
+
+        /// Empty invalid font, can be used for read
         Font(const FontOutlineShapeBuilder &shapeBuilder) noexcept
         : m_shapeBuilder(shapeBuilder)
         { init_font_cmapFormat(); }
@@ -387,7 +392,7 @@ namespace jau::font::typecast2 {
          * Opens a standalone font file.
          *
          * @param path the path of the font file
-         * @return the Font instance, or empty if the file doesn't exist, cannot be read or is invalid
+         * @return isValid(), i.e. true if successful, otherwise false.
          * @see Font(const ot::TTFont &)
          */
         bool read (const std::string &path) noexcept {
@@ -420,7 +425,7 @@ namespace jau::font::typecast2 {
          *
          * @see ot::table::NameTable::recordString()
          */
-        std::string_view name(const uint16_t nameIndex) const noexcept {
+        jau::cstring_view name(const uint16_t nameIndex) const noexcept {
             return m_font->name(nameIndex);
         }
 
@@ -485,9 +490,14 @@ namespace jau::font::typecast2 {
         constexpr uint16_t glyphCount() const noexcept { return m_font->glyphCount(); }
 
         /** Returns the number of defined glyphs (coverage), i.e. not `Glyph::isUndefined()`, of given text. */
-        size_t definedCount(const std::string_view text) noexcept {
+        size_t definedCount(const std::string_view utf8_text) noexcept {
             size_t res = 0;
-            for (const char16_t codepoint : text) {
+            uint32_t codepoint = 0;
+            const uint8_t *data_next = reinterpret_cast<const uint8_t*>(utf8_text.data());
+            const uint8_t *data_end = data_next + utf8_text.size();
+            while (data_next < data_end &&
+                   jau::utf::CODEPOINT_INVALID != (codepoint = jau::utf::dfa::next_codepoint_u8(data_next, data_end)) )
+            {
                 const GlyphSRef g = glyphByCodepoint(codepoint);
                 if (nullptr != g && !g->isUndefined()) {
                     ++res;
@@ -498,7 +508,7 @@ namespace jau::font::typecast2 {
 
         /** Returns the glyph `codepoint` symbol mapped to given glyph `name`. */
         uint32_t glyphCodepoint(const std::string_view name) const noexcept {
-            const auto it = m_nameToGlyph.find(std::string(name));
+            const auto it = m_nameToGlyph.find(name);
             return m_nameToGlyph.end() != it ? it->second.m_codepoint : UNDEF_SYMBOL;
         }
 
@@ -514,72 +524,166 @@ namespace jau::font::typecast2 {
             return jau::utf::codepointToUTF8(glyphCodepoint(name));
         }
 
+        /** Returns the glyph name mapped to given (unicode) `codepoint` symbol. */
+        jau::cstring_view glyphName(const uint32_t codepoint) const noexcept {
+            const auto it = m_codepointToGlyph.find(codepoint);
+            return m_codepointToGlyph.end() != it ? it->second.m_name : GlyphOS::dotUndefName;
+        }
+
         /** Returns the glyph ID mapped to given (unicode) `codepoint` symbol. */
         uint16_t glyphID(const uint32_t codepoint) const noexcept {
             const auto it = m_codepointToGlyph.find(codepoint);
             return m_codepointToGlyph.end() != it ? it->second.m_id : GlyphOS::ID_UNKNOWN;
         }
 
-        /** Returns the glyph mapped to given `name`. */
-        GlyphOSSRef glyphByName(const std::string_view name) noexcept {
-            const auto it = m_nameToGlyph.find(std::string(name));
-            return m_nameToGlyph.end() != it ? glyphImpl(it->second)
-                                             : m_undefSymAndID.m_glyph;
+        /** Returns the glyph mapped to given glyph `name`. */
+        const GlyphOSSRef& glyphByName(const std::string_view glyphName) noexcept {
+            const auto it_name = m_nameToGlyph.find(glyphName);
+            if (m_nameToGlyph.end() == it_name) {
+                return m_undefSymAndID.m_glyph;
+            }
+            if (nullptr != it_name->second.m_glyph) {
+                return it_name->second.m_glyph;
+            }
+            // name map
+            SymAndID &data = it_name->second;
+            data.m_glyph = createGlyphImpl(data.m_codepoint, data.m_id, data.m_name);
+
+            // codepoint map
+            const auto it_cp = m_codepointToGlyph.find(data.m_codepoint);
+            if (m_codepointToGlyph.end() != it_cp && nullptr == it_cp->second.m_glyph) {
+                it_cp->second.m_glyph = data.m_glyph;
+            }
+
+            // id map
+            const auto it_id = m_idToGlyph.find(data.m_id);
+            if (m_idToGlyph.end() != it_id && nullptr == it_id->second.m_glyph) {
+                it_id->second.m_glyph = data.m_glyph;
+            }
+            return data.m_glyph;
         }
 
         /** Returns the glyph mapped to given (unicode) `codepoint` symbol. */
-        GlyphOSSRef glyphByCodepoint(const uint32_t codepoint) noexcept {
-            const auto it = m_codepointToGlyph.find(codepoint);
-            return m_codepointToGlyph.end() != it ? glyphImpl(it->second)
-                                                  : m_undefSymAndID.m_glyph;
+        const GlyphOSSRef& glyphByCodepoint(const uint32_t codepoint) noexcept {
+            const auto it_cp = m_codepointToGlyph.find(codepoint);
+            if (m_codepointToGlyph.end() == it_cp) {
+                return m_undefSymAndID.m_glyph;
+            }
+            if (nullptr != it_cp->second.m_glyph) {
+                return it_cp->second.m_glyph;
+            }
+            // codepoint map
+            SymAndID &data = it_cp->second;
+            data.m_glyph = createGlyphImpl(data.m_codepoint, data.m_id, data.m_name);
+
+            // id map
+            const auto it_id = m_idToGlyph.find(data.m_id);
+            if (m_idToGlyph.end() != it_id && nullptr == it_id->second.m_glyph) {
+                it_id->second.m_glyph = data.m_glyph;
+            }
+
+            // name map
+            const auto it_name = m_nameToGlyph.find(data.m_name);
+            if (m_nameToGlyph.end() != it_name && nullptr == it_name->second.m_glyph) {
+                it_name->second.m_glyph = data.m_glyph;
+            }
+            return data.m_glyph;
         }
 
         /** Returns the glyph using given ID, see `glyphCount()`. */
-        GlyphOSSRef glyphByID(const uint16_t glyphID) noexcept {
-            const auto it = m_idToGlyph.find(glyphID);
-            return m_idToGlyph.end() != it ? glyphImpl(it->second)
-                                           : m_undefSymAndID.m_glyph;
+        const GlyphOSSRef& glyphByID(const uint16_t glyphID) noexcept {
+            const auto it_id = m_idToGlyph.find(glyphID);
+            if (m_idToGlyph.end() == it_id) {
+                return m_undefSymAndID.m_glyph;
+            }
+            if (nullptr != it_id->second.m_glyph) {
+                return it_id->second.m_glyph;
+            }
+            // id map
+            SymAndID &data = it_id->second;
+            data.m_glyph = createGlyphImpl(data.m_codepoint, data.m_id, data.m_name);
+
+            // codepoint map
+            const auto it_cp = m_codepointToGlyph.find(data.m_codepoint);
+            if (m_codepointToGlyph.end() != it_cp && nullptr == it_cp->second.m_glyph) {
+                it_cp->second.m_glyph = data.m_glyph;
+            }
+
+            // name map
+            const auto it_name = m_nameToGlyph.find(data.m_name);
+            if (m_nameToGlyph.end() != it_name && nullptr == it_name->second.m_glyph) {
+                it_name->second.m_glyph = data.m_glyph;
+            }
+            return data.m_glyph;
         }
 
         /**
-         * Visit all (unicode) `codepoint` symbol and glyph ID tuple of this font.
-         * @param visitor handling each (unicode) `codepoint` symbol and glyph ID tuple.
+         * Visit all (unicode) `codepoint` symbol, glyph ID and glyph name triple of this font.
+         * @param ordered pass true if `cmap` order is desired (2 loops + 1 map-lookup), otherwise unordered as stored in hash-map (1 loop)
+         * @param visitor handling each (unicode) `codepoint` symbol, glyph ID and glyph name triple.
+         * @return number of visited codepoints where visitor returned true.
          */
-        void forAllCodepoints(const CodepointIDVisitorCB &visitor) const noexcept {
+        uint32_t forAllCodepoints(bool ordered, const CodepointIDVisitorCB &visitor) noexcept {
             if (!isValid()) {
-                return;
+                return 0;
             }
-            for (uint32_t i = 0; i < m_cmapFormat->rangeCount(); ++i) {
-                const ot::table::CmapFormat::Range range = m_cmapFormat->range(i);
-                for (uint32_t codepoint = range.startCode(); codepoint <= range.endCode(); ++codepoint) {
-                    if (!visitor(codepoint, glyphID(codepoint))) {
-                        return;
+            uint32_t count = 0;
+            if (!ordered) {
+                for (const std::pair<const uint32_t, SymAndID> &n : m_codepointToGlyph) {
+                    if (!visitor(n.second.m_codepoint, n.second.m_id, n.second.m_name)) {
+                        return count;
+                    }
+                    ++count;
+                }
+            } else {
+                for (uint32_t i = 0; i < m_cmapFormat->rangeCount(); ++i) {
+                    const ot::table::CmapFormat::Range range = m_cmapFormat->range(i);
+                    for (uint32_t codepoint = range.startCode(); codepoint <= range.endCode(); ++codepoint) {
+                        const GlyphOSSRef &g = glyphByCodepoint(codepoint);
+                        if (!visitor(codepoint, g->id(), g->name())) {
+                            return count;
+                        }
+                        ++count;
                     }
                 }
             }
+
+            return count;
         }
 
         /**
          * Visit all glyphs of this font.
          *
          * Warning: All glyphs will be cached.
+         * @param ordered pass true if `cmap` order is desired (2 loops + 1 map-lookup), otherwise unordered as stored in hash-map (1 loop)
          * @param visitor handling each glyph
+         * @return number of visited glyphs where visitor returned true.
          */
-        void forAllGlyphs(const GlyphVisitorCB<OutlineShape> &visitor) noexcept {
+        uint32_t forAllGlyphs(bool ordered, const GlyphVisitorCB<OutlineShape> &visitor) noexcept {
             if (!isValid()) {
-                return;
+                return 0;
             }
-            for (size_t i = 0; i < m_cmapFormat->rangeCount(); ++i) {
-                const ot::table::CmapFormat::Range range = m_cmapFormat->range(i);
-                for (uint32_t codepoint = range.startCode(); codepoint <= range.endCode(); ++codepoint) {
-                    const GlyphSRef g = glyphByCodepoint(codepoint);
-                    if (nullptr != g) {
+            uint32_t count = 0;
+            if (!ordered) {
+                for (const std::pair<const uint32_t, SymAndID> &n : m_codepointToGlyph) {
+                    if (!visitor(n.second.m_glyph)) {
+                        return count;
+                    }
+                    ++count;
+                }
+            } else {
+                for (uint32_t i = 0; i < m_cmapFormat->rangeCount(); ++i) {
+                    const ot::table::CmapFormat::Range range = m_cmapFormat->range(i);
+                    for (uint32_t codepoint = range.startCode(); codepoint <= range.endCode(); ++codepoint) {
+                        const GlyphOSSRef &g = glyphByCodepoint(codepoint);
                         if (!visitor(g)) {
-                            return;
+                            return count;
                         }
+                        ++count;
                     }
                 }
             }
+            return count;
         }
 
         /**
@@ -941,7 +1045,6 @@ namespace jau::font::typecast2 {
      */
     template <jau::math::geom::OutlinesReadOnlyConcept OutlineShape>
     std::string Glyph<OutlineShape>::fullString() const noexcept {
-        // FIXME
         const ot::table::PostTable *post = m_font ? &m_font->postTable() : nullptr;
         std::string sb;
         jau::reserve_string(sb, 2 * jau::cfmt::default_string_capacity + 1);

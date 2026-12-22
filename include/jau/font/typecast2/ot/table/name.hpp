@@ -145,7 +145,7 @@ namespace jau::font::typecast2::ot::table {
         constexpr uint16_t nameId() const noexcept { return m_nameId; }
 
         /// The decoded record string, empty if not loaded yet or unknown platform.
-        std::string_view recordString() const noexcept { return m_record; }
+        jau::cstring_view recordString() const noexcept { return m_record; }
 
         std::string toString() const noexcept final {
             std::string sb;
@@ -274,8 +274,8 @@ namespace jau::font::typecast2::ot::table {
         }
 
         /// Returns the record string of the i-th name record, empty string_view if out of range.
-        std::string_view recordsRecordString(const uint16_t i) const noexcept {
-            return i < m_records.size() ? m_records[i].recordString() : std::string_view();
+        jau::cstring_view recordsRecordString(const uint16_t i) const noexcept {
+            return i < m_records.size() ? m_records[i].recordString() : jau::cstring_view();
         }
 
         /**

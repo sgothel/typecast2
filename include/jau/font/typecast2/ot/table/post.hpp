@@ -22,9 +22,11 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-#include "jau/font/typecast2/misc/typetools.hpp"
-#include "jau/string_util.hpp"
 
+#include <jau/cstring_view.hpp>
+#include <jau/string_util.hpp>
+
+#include <jau/font/typecast2/misc/typetools.hpp>
 #include <jau/font/typecast2/ot/table/table.hpp>
 
 namespace jau::font::typecast2::ot::table {
@@ -57,7 +59,7 @@ namespace jau::font::typecast2::ot::table {
         /// Number of Post Mac-Glyph-Name strings.
         static constexpr size_t numberOfMacGlyphNameStrings = 258u;
 
-        static std::array<std::string_view, numberOfMacGlyphNameStrings> MAC_GLYPH_NAMES;
+        static std::array<jau::cstring_view, numberOfMacGlyphNameStrings> MAC_GLYPH_NAMES;
 
       public:
         constexpr PostTable() noexcept = default;
@@ -191,7 +193,7 @@ namespace jau::font::typecast2::ot::table {
         constexpr uint32_t highestGlyphNameIndex() const noexcept { return m_topGlyphsIdx; }
 
         /// Returns the glyph name of glyph i, empty string if not version 2.0 or out of range.
-        std::string_view glyphName(const uint16_t i) const noexcept {
+        jau::cstring_view glyphName(const uint16_t i) const noexcept {
             if (m_version == 0x00020000u && i < m_glyphNameIndex.size()) {
                 const size_t idx = m_glyphNameIndex[i];
                 if (idx <= 257) {
@@ -202,7 +204,7 @@ namespace jau::font::typecast2::ot::table {
                     return m_psGlyphName[nameIndex];
                 }
             }
-            return std::string_view();
+            return jau::cstring_view();
         }
 
         std::string toString() const noexcept override {
@@ -228,8 +230,7 @@ namespace jau::font::typecast2::ot::table {
                         jau_append_string(sb, "Mac Glyph # %u, '%s'\n",
                                           uint32_t(m_glyphNameIndex[i]), std::string_view(MAC_GLYPH_NAMES[m_glyphNameIndex[i]]).data());
                     } else {
-                        jau_append_string(sb, "PSGlyf Name # %u, name= '%s'\n",
-                                          uint32_t(m_glyphNameIndex[i]), glyphName(i).data());
+                        jau_append_string(sb, "PSGlyf Name # %u, name= '%s'\n", uint32_t(m_glyphNameIndex[i]), glyphName(i).data());
                     }
                 }
                 jau_append_string(sb, "\n        Full List of PSGlyf Names\n        ------------------------\n");

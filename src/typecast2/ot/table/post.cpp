@@ -14,13 +14,14 @@
  */
 
 #include <array>
-#include <string_view>
+
+#include <jau/cstring_view.hpp>
 
 #include <jau/font/typecast2/ot/table/post.hpp>
 
 namespace jau::font::typecast2::ot::table {
 
-std::array<std::string_view, PostTable::numberOfMacGlyphNameStrings> PostTable::MAC_GLYPH_NAMES = {
+std::array<jau::cstring_view, PostTable::numberOfMacGlyphNameStrings> PostTable::MAC_GLYPH_NAMES = {
     ".notdef",         // 0
     "null",            // 1
     "CR",              // 2

@@ -62,10 +62,10 @@ namespace jau::font::typecast2 {
         static constexpr uint16_t INVALID_ID = 0xffffu;
         static constexpr uint16_t MAX_ID = 0xfffeu;
 
-        static constexpr std::string_view dotUndefName = ".notdef"; ///< undefined glyph name `.notdef`
-        static constexpr std::string_view nullName = "NULL";        ///< null name `NULL`
-        static constexpr std::string_view nullLowerName = "null";   ///< null lower-case name `null`
-        static constexpr std::string_view dotNullName = ".null";    ///< dot-null name `.null`
+        static constexpr jau::cstring_view dotUndefName = ".notdef"; ///< undefined glyph name `.notdef`
+        static constexpr jau::cstring_view nullName = "NULL";        ///< null name `NULL`
+        static constexpr jau::cstring_view nullLowerName = "null";   ///< null lower-case name `null`
+        static constexpr jau::cstring_view dotNullName = ".null";    ///< dot-null name `.null`
 
       private:
         using GlyphValidity = Validity<Glyph<OutlineShape>>;
@@ -84,16 +84,16 @@ namespace jau::font::typecast2 {
         /// Initial capacity of the kerning pair array, grown on demand
         static constexpr size_t initialKerningPairCapacity = 64;
 
-        uint32_t m_codepoint;  ///< this glyph's mapped (unicode) `codepoint` symbol
-        uint16_t m_id;         ///< this glyph's ID
-        std::string m_name;    ///< this glyph's name, sourced from `post` table
+        uint32_t m_codepoint;               ///< this glyph's mapped (unicode) `codepoint` symbol
+        uint16_t m_id;                      ///< this glyph's ID
+        jau::cstring_view m_name;           ///< this glyph's name, sourced from `post` table
         bool m_isUndefined;
         bool m_isWhitespace;
-        const Font<OutlineShape> *m_font;  ///< non-owning, the owning font
-        const Metrics *m_metrics;          ///< non-owning, owned by the owning font
-        jau::math::geom::AABBox3f m_bbox;  ///< in font-units
-        int32_t m_advance;                 ///< in font-units, from `hmtx`
-        int32_t m_leftSideBearings;        ///< in font-units, from `hmtx`
+        const Font<OutlineShape> *m_font;   ///< non-owning, the owning font
+        const Metrics *m_metrics;           ///< non-owning, owned by the owning font
+        jau::math::geom::AABBox3f m_bbox;   ///< in font-units
+        int32_t m_advance;                  ///< in font-units, from `hmtx`
+        int32_t m_leftSideBearings;         ///< in font-units, from `hmtx`
         std::vector<KerningPairEntry> m_kerning;
         bool m_kerningHorizontal;
         bool m_kerningCrossstream;
@@ -133,7 +133,7 @@ namespace jau::font::typecast2 {
          * @param shape a valid non-nullptr OutlineShape shared reference
          */
         Glyph(const Font<OutlineShape> *font, const Metrics *metrics, const uint32_t codepoint, const uint16_t id,
-              const std::string_view name, const jau::math::geom::AABBox3f &bbox, const int32_t advance,
+              const jau::cstring_view name, const jau::math::geom::AABBox3f &bbox, const int32_t advance,
               const int32_t leftSideBearings, const ot::table::KernSubtable *kernSub,
               OutlineShapeSRef && shape, const bool isUndefined, const bool isWhitespace) noexcept
         : m_codepoint(codepoint), m_id(id), m_name(name),
@@ -186,7 +186,7 @@ namespace jau::font::typecast2 {
         constexpr uint16_t id() const noexcept { return m_id; }
 
         /// Returns the glyph's name, source from `post` table
-        constexpr std::string_view name() const noexcept { return m_name; }
+        constexpr jau::cstring_view name() const noexcept { return m_name; }
 
         /**
          * Returns true if the Glyph denotes an undefined `id()` symbol, determined as follows

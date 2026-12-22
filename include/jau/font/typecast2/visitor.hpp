@@ -14,6 +14,7 @@
 
 #include <cstdint>
 
+#include <jau/cstring_view.hpp>
 #include <jau/functional.hpp>
 #include <jau/math/geom/plane/affine_transform.hpp>
 
@@ -22,12 +23,13 @@
 namespace jau::font::typecast2 {
 
     /**
-     * Visiting the given (unicode) `codepoint` symbol and glyph ID.
+     * Visiting the given (unicode) `codepoint` symbol, glyph ID and optional glyph name (post table)
      * @param codepoint (unicode) `codepoint` symbol
      * @param glyphID glyph ID
+     * @param glyphName glyph name from post table
      * @return true to continue, otherwise false to end traversal
      */
-    typedef jau::function<bool(const uint32_t codepoint, const uint16_t glyphID)> CodepointIDVisitorCB;
+    typedef jau::function<bool(const uint32_t codepoint, const uint16_t glyphID, jau::cstring_view glyphName)> CodepointIDVisitorCB;
 
     /**
      * Visiting the given Glyph
