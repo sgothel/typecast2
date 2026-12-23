@@ -1,6 +1,6 @@
 /*
  * Author: Sven Gothel <sgothel@jausoft.com>
- * Copyright © 2023-2026 Gothel Software e.K.
+ * Copyright © 2011-2026 Gothel Software e.K.
  *
  * SPDX-License-Identifier: MIT
  *
