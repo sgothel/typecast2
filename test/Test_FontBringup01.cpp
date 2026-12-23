@@ -56,7 +56,7 @@ TEST_CASE( "Test 01 Font ProcessString-01", "[font][process]" ) {
     REQUIRE(font1.glyphCount() > 0);
 }
 
-TEST_CASE( "Test 01 Font ForAllCodepoints", "[font][for-all-codepoints]" ) {
+TEST_CASE( "Test 01 Font ForAllCodepoints (no glyph)", "[font][for-all-codepoints]" ) {
     std::cout << "jau::font::typecast2 version: " << jau::font::typecast2::VERSION << std::endl;
     REQUIRE(font1.isValid());
     REQUIRE(font1.glyphCount() > 0);
@@ -64,6 +64,58 @@ TEST_CASE( "Test 01 Font ForAllCodepoints", "[font][for-all-codepoints]" ) {
     size_t i = 0;
     int64_t count_ordered = font1.forAllCodepoints(true, [&i](const uint32_t codepoint, const uint16_t glyphID, jau::cstring_view glyphName) {
         jau_fprintf(stderr, "CP-O [idx %5u]: cp %#4.4x, id %#4.4x, name %s\n", i++, codepoint, glyphID, glyphName);
+        const bool expected = codepoint == Font::UNDEF_SYMBOL; //< only UNDEF_SYMBOL is expected to be created at this point
+        REQUIRE(expected == font1.isGlyphByCodepointCached(codepoint));
+        REQUIRE(expected == font1.isGlyphByIDCached(glyphID));
+        REQUIRE(expected == font1.isGlyphByNameCached(glyphName));
+        return true;
+    });
+    REQUIRE(count_ordered > 0);
+    jau_fprintf(stderr, "Got %d codepoints (ordered)\n", count_ordered);
+
+    i = 0;
+    int64_t count_unordered = font1.forAllCodepoints(false, [&i](const uint32_t codepoint, const uint16_t glyphID, jau::cstring_view glyphName) {
+        jau_fprintf(stderr, "CP-U [idx %5u]: cp %#4.4x, id %#4.4x, name %s\n", i++, codepoint, glyphID, glyphName);
+        const bool expected = codepoint == Font::UNDEF_SYMBOL; //< only UNDEF_SYMBOL is expected to be created at this point
+        REQUIRE(expected == font1.isGlyphByCodepointCached(codepoint));
+        REQUIRE(expected == font1.isGlyphByIDCached(glyphID));
+        REQUIRE(expected == font1.isGlyphByNameCached(glyphName));
+        return true;
+    });
+    REQUIRE(count_unordered > 0);
+    jau_fprintf(stderr, "Got %d codepoints (unordered\n", count_unordered);
+    REQUIRE(jau::abs(count_ordered - count_unordered) < 2);
+}
+
+TEST_CASE( "Test 02 Font ForAllGlyphs (glyph creation)", "[font][for-all-glyphs]" ) {
+    std::cout << "jau::font::typecast2 version: " << jau::font::typecast2::VERSION << std::endl;
+    REQUIRE(font1.isValid());
+    REQUIRE(font1.glyphCount() > 0);
+
+    size_t i = 0;
+    size_t count_ordered = font1.forAllGlyphs(true, [&i](const GlyphSRef &g) {
+        jau_fprintf(stderr, "G-O [%u]: %s\n", i++, *g);
+        REQUIRE(g->font() != nullptr);
+        REQUIRE(g->isValid());
+        REQUIRE(true == font1.isGlyphByCodepointCached(g->codepoint()));
+        REQUIRE(true == font1.isGlyphByIDCached(g->id()));
+        REQUIRE(true == font1.isGlyphByNameCached(g->name()));
+        return true;
+    });
+    jau_fprintf(stderr, "Got %u codepoints (ordered)\n", i++, count_ordered);
+}
+
+TEST_CASE( "Test 03 Font ForAllCodepoints (glyph already created)", "[font][for-all-codepoints]" ) {
+    std::cout << "jau::font::typecast2 version: " << jau::font::typecast2::VERSION << std::endl;
+    REQUIRE(font1.isValid());
+    REQUIRE(font1.glyphCount() > 0);
+
+    size_t i = 0;
+    int64_t count_ordered = font1.forAllCodepoints(true, [&i](const uint32_t codepoint, const uint16_t glyphID, jau::cstring_view glyphName) {
+        jau_fprintf(stderr, "CP-O [idx %5u]: cp %#4.4x, id %#4.4x, name %s\n", i++, codepoint, glyphID, glyphName);
+        REQUIRE(true == font1.isGlyphByCodepointCached(codepoint));
+        REQUIRE(true == font1.isGlyphByIDCached(glyphID));
+        REQUIRE(true == font1.isGlyphByNameCached(glyphName));
         const GlyphSRef &g_cp = font1.glyphByCodepoint(codepoint);
         const GlyphSRef &g_id = font1.glyphByID(glyphID);
         const GlyphSRef &g_name = font1.glyphByName(glyphName);
@@ -97,6 +149,9 @@ TEST_CASE( "Test 01 Font ForAllCodepoints", "[font][for-all-codepoints]" ) {
     i = 0;
     int64_t count_unordered = font1.forAllCodepoints(false, [&i](const uint32_t codepoint, const uint16_t glyphID, jau::cstring_view glyphName) {
         jau_fprintf(stderr, "CP-U [idx %5u]: cp %#4.4x, id %#4.4x, name %s\n", i++, codepoint, glyphID, glyphName);
+        REQUIRE(true == font1.isGlyphByCodepointCached(codepoint));
+        REQUIRE(true == font1.isGlyphByIDCached(glyphID));
+        REQUIRE(true == font1.isGlyphByNameCached(glyphName));
         const GlyphSRef &g_name = font1.glyphByName(glyphName);
         const GlyphSRef &g_id = font1.glyphByID(glyphID);
         const GlyphSRef &g_cp = font1.glyphByCodepoint(codepoint);
@@ -127,21 +182,6 @@ TEST_CASE( "Test 01 Font ForAllCodepoints", "[font][for-all-codepoints]" ) {
     REQUIRE(count_unordered > 0);
     jau_fprintf(stderr, "Got %d codepoints (unordered\n", count_unordered);
     REQUIRE(jau::abs(count_ordered - count_unordered) < 2);
-}
-
-TEST_CASE( "Test 02 Font ForAllGlyphs", "[font][for-all-glyphs]" ) {
-    std::cout << "jau::font::typecast2 version: " << jau::font::typecast2::VERSION << std::endl;
-    REQUIRE(font1.isValid());
-    REQUIRE(font1.glyphCount() > 0);
-
-    size_t i = 0;
-    size_t count_ordered = font1.forAllGlyphs(true, [&i](const GlyphSRef &g) {
-        jau_fprintf(stderr, "G-O [%u]: %s\n", i++, *g);
-        REQUIRE(g->font() != nullptr);
-        REQUIRE(g->isValid());
-        return true;
-    });
-    jau_fprintf(stderr, "Got %u codepoints (ordered)\n", i++, count_ordered);
 }
 
 TEST_CASE( "Test 10 Font ProcessString-01", "[font][process]" ) {

@@ -536,17 +536,55 @@ namespace jau::font::typecast2 {
             return m_codepointToGlyph.end() != it ? it->second.m_id : GlyphOS::ID_UNKNOWN;
         }
 
+      private:
+        const SymAndID & symIDByCodepoint(const uint32_t codepoint) const noexcept {
+            const auto it_cp = m_codepointToGlyph.find(codepoint);
+            if (m_codepointToGlyph.end() == it_cp) {
+                return m_undefSymAndID;
+            }
+            return it_cp->second;
+        }
+
+      public:
+        /// Returns whether the glyph for the specific 'codepoint' has been created. UNDEF_SYMBOL is always created.
+        bool isGlyphByCodepointCached(const uint32_t codepoint) const noexcept {
+            if (codepoint == UNDEF_SYMBOL) {
+                return true;
+            }
+            const auto it_cp = m_codepointToGlyph.find(codepoint);
+            return m_codepointToGlyph.end() != it_cp &&
+                   it_cp->second.m_glyph;
+        }
+        /// Returns whether the glyph for the specific 'glyphID' has been created. Glyph<OutlineShape>::ID_UNKNOWN is always created.
+        bool isGlyphByIDCached(const uint16_t glyphID) const noexcept {
+            if (glyphID == GlyphOS::ID_UNKNOWN) {
+                return true;
+            }
+            const auto it_id = m_idToGlyph.find(glyphID);
+            return m_idToGlyph.end() != it_id &&
+                   it_id->second.m_glyph;
+        }
+        /// Returns whether the glyph for the specific 'glyphName' has been created. Glyph<OutlineShape>::dotUndefName is always created.
+        bool isGlyphByNameCached(const std::string_view glyphName) const noexcept {
+            if (glyphName == GlyphOS::dotUndefName) {
+                return true;
+            }
+            const auto it_name = m_nameToGlyph.find(glyphName);
+            return m_nameToGlyph.end() != it_name &&
+                   it_name->second.m_glyph;
+        }
+
         /** Returns the glyph mapped to given glyph `name`. */
         const GlyphOSSRef& glyphByName(const std::string_view glyphName) noexcept {
             const auto it_name = m_nameToGlyph.find(glyphName);
             if (m_nameToGlyph.end() == it_name) {
                 return m_undefSymAndID.m_glyph;
             }
-            if (nullptr != it_name->second.m_glyph) {
-                return it_name->second.m_glyph;
+            SymAndID &data = it_name->second;
+            if (data.m_glyph) {
+                return data.m_glyph;
             }
             // name map
-            SymAndID &data = it_name->second;
             data.m_glyph = createGlyphImpl(data.m_codepoint, data.m_id, data.m_name);
 
             // codepoint map
@@ -569,11 +607,11 @@ namespace jau::font::typecast2 {
             if (m_codepointToGlyph.end() == it_cp) {
                 return m_undefSymAndID.m_glyph;
             }
-            if (nullptr != it_cp->second.m_glyph) {
-                return it_cp->second.m_glyph;
+            SymAndID &data = it_cp->second;
+            if (data.m_glyph) {
+                return data.m_glyph;
             }
             // codepoint map
-            SymAndID &data = it_cp->second;
             data.m_glyph = createGlyphImpl(data.m_codepoint, data.m_id, data.m_name);
 
             // id map
@@ -596,11 +634,11 @@ namespace jau::font::typecast2 {
             if (m_idToGlyph.end() == it_id) {
                 return m_undefSymAndID.m_glyph;
             }
-            if (nullptr != it_id->second.m_glyph) {
-                return it_id->second.m_glyph;
+            SymAndID &data = it_id->second;
+            if (data.m_glyph) {
+                return data.m_glyph;
             }
             // id map
-            SymAndID &data = it_id->second;
             data.m_glyph = createGlyphImpl(data.m_codepoint, data.m_id, data.m_name);
 
             // codepoint map
@@ -619,6 +657,8 @@ namespace jau::font::typecast2 {
 
         /**
          * Visit all (unicode) `codepoint` symbol, glyph ID and glyph name triple of this font.
+         *
+         * No glyph will be created if not yet cached.
          * @param ordered pass true if `cmap` order is desired (2 loops + 1 map-lookup), otherwise unordered as stored in hash-map (1 loop)
          * @param visitor handling each (unicode) `codepoint` symbol, glyph ID and glyph name triple.
          * @return number of visited codepoints where visitor returned true.
@@ -639,8 +679,8 @@ namespace jau::font::typecast2 {
                 for (uint32_t i = 0; i < m_cmapFormat->rangeCount(); ++i) {
                     const ot::table::CmapFormat::Range range = m_cmapFormat->range(i);
                     for (uint32_t codepoint = range.startCode(); codepoint <= range.endCode(); ++codepoint) {
-                        const GlyphOSSRef &g = glyphByCodepoint(codepoint);
-                        if (!visitor(codepoint, g->id(), g->name())) {
+                        const SymAndID &data = symIDByCodepoint(codepoint);
+                        if (!visitor(codepoint, data.m_id, data.m_name)) {
                             return count;
                         }
                         ++count;
@@ -654,7 +694,7 @@ namespace jau::font::typecast2 {
         /**
          * Visit all glyphs of this font.
          *
-         * Warning: All glyphs will be cached.
+         * Warning: All glyphs will be created and cached.
          * @param ordered pass true if `cmap` order is desired (2 loops + 1 map-lookup), otherwise unordered as stored in hash-map (1 loop)
          * @param visitor handling each glyph
          * @return number of visited glyphs where visitor returned true.
